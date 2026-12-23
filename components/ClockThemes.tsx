@@ -26,10 +26,28 @@ const useActiveColor = (settings: ClockSettings, overrideColor?: string | null) 
 
 // Wrapper with smoother transition (Scale Up & Fade In)
 const AnimatedWrapper: React.FC<{children: React.ReactNode}> = ({ children }) => (
-  <div className="w-full h-full flex items-center justify-center animate-in fade-in zoom-in-95 duration-700 ease-out fill-mode-forwards">
+  <div className="w-full h-full flex items-center justify-center animate-in fade-in zoom-in-95 duration-700 ease-out fill-mode-forwards max-sm:[zoom:0.48] sm:max-lg:[zoom:0.8]">
     {children}
   </div>
 );
+
+// Round faces are sized by the shorter side of the stage, so they stay circles in every window.
+const RoundWrapper: React.FC<{children: React.ReactNode}> = ({ children }) => (
+  <div className="w-full h-full flex items-center justify-center animate-in fade-in zoom-in-95 duration-700 ease-out fill-mode-forwards" style={{ containerType: 'size' }}>
+    {children}
+  </div>
+);
+const ROUND_FACE: React.CSSProperties = { width: '90cqmin', height: '90cqmin', maxHeight: 'none' };
+
+// One hour mark at the edge of the face. The full-size parent turns around the centre of the clock.
+const HourMark: React.FC<{ hour: number; className: string; color?: string }> = ({ hour, className, color }) => (
+  <div className="absolute inset-0" style={{ transform: `rotate(${hour * 30}deg)` }}>
+    <div className={`absolute left-1/2 -translate-x-1/2 ${className}`} style={{ backgroundColor: color }} />
+  </div>
+);
+
+// Fixed star positions. Random values inside the component made the stars jump every second.
+const STARS = [...Array(20)].map(() => ({ top: `${Math.random() * 100}%`, left: `${Math.random() * 100}%`, animationDelay: `${Math.random() * 2}s` }));
 
 // --- FACES ---
 
@@ -41,15 +59,11 @@ export const SwissClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, 
   const activeColorVal = overrideColor || settings.customColor;
 
   return (
-    <AnimatedWrapper>
-      <div className={`relative w-[90%] h-[90%] rounded-full ${themeStyles.containerClass}`}>
+    <RoundWrapper>
+      <div style={ROUND_FACE} className={`relative rounded-full ${themeStyles.containerClass}`}>
          <div className="absolute inset-0 rounded-full">
            {[...Array(12)].map((_, i) => (
-             <div 
-               key={i} 
-               className={`absolute w-2 h-6 left-1/2 -ml-1 top-4 origin-center ${mode === 'dark' ? 'bg-gray-300' : 'bg-gray-800'}`}
-               style={{ transform: `rotate(${i * 30}deg) translate(0, 10px)`, backgroundColor: activeColorVal || undefined }} 
-             />
+             <HourMark key={i} hour={i} className={`w-2 h-6 top-4 ${mode === 'dark' ? 'bg-gray-300' : 'bg-gray-800'}`} color={activeColorVal || undefined} />
            ))}
          </div>
          {settings.showDate && (
@@ -67,13 +81,13 @@ export const SwissClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, 
          />
          {settings.showSeconds && (
            <div 
-             className={`absolute top-[10%] left-1/2 -ml-[1px] w-[2px] h-[45%] origin-bottom rounded-full shadow-sm transition-transform duration-100 linear ${themeStyles.accentClass}`}
+             className={`absolute top-[10%] left-1/2 -ml-[1px] w-[2px] h-[40%] origin-bottom rounded-full shadow-sm transition-transform duration-100 linear ${themeStyles.accentClass}`}
              style={{ transform: `rotate(${secondDeg}deg)` }}
            ></div>
          )}
          <div className={`absolute top-1/2 left-1/2 -ml-1.5 -mt-1.5 w-3 h-3 rounded-full ring-2 ring-white ${mode === 'dark' ? 'bg-black' : 'bg-black'}`}></div>
       </div>
-    </AnimatedWrapper>
+    </RoundWrapper>
   );
 };
 
@@ -84,23 +98,19 @@ export const GalaxyClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles,
   const activeColorStyle = useActiveColor(settings, overrideColor);
 
   return (
-    <AnimatedWrapper>
-      <div className={`relative w-[90%] h-[90%] rounded-full overflow-hidden ${themeStyles.containerClass}`}>
+    <RoundWrapper>
+      <div style={ROUND_FACE} className={`relative rounded-full overflow-hidden ${themeStyles.containerClass}`}>
          {/* Stars background effect */}
          <div className="absolute inset-0 opacity-50">
-             {[...Array(20)].map((_, i) => (
-                 <div key={i} className="absolute bg-white rounded-full w-0.5 h-0.5 animate-pulse" style={{ top: `${Math.random()*100}%`, left: `${Math.random()*100}%`, animationDelay: `${Math.random()*2}s` }}></div>
+             {STARS.map((style, i) => (
+                 <div key={i} className="absolute bg-white rounded-full w-0.5 h-0.5 animate-pulse" style={style}></div>
              ))}
          </div>
 
          {/* Indices */}
          <div className="absolute inset-0 rounded-full">
            {[...Array(12)].map((_, i) => (
-             <div 
-               key={i} 
-               className={`absolute w-1 h-1 rounded-full left-1/2 -ml-0.5 top-6 origin-center ${mode === 'dark' ? 'bg-white shadow-[0_0_5px_white]' : 'bg-blue-900'}`}
-               style={{ transform: `rotate(${i * 30}deg) translate(0, 10px)` }} 
-             />
+             <HourMark key={i} hour={i} className={`w-1 h-1 rounded-full top-6 ${mode === 'dark' ? 'bg-white shadow-[0_0_5px_white]' : 'bg-blue-900'}`} />
            ))}
          </div>
 
@@ -125,7 +135,7 @@ export const GalaxyClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles,
          )}
          <div className={`absolute top-1/2 left-1/2 -ml-1 -mt-1 w-2 h-2 rounded-full bg-white`}></div>
       </div>
-    </AnimatedWrapper>
+    </RoundWrapper>
   );
 };
 
@@ -169,8 +179,8 @@ export const WashiClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, 
   const activeColorStyle = useActiveColor(settings, overrideColor);
 
   return (
-    <AnimatedWrapper>
-      <div className={`relative w-[90%] h-[90%] rounded-full ${themeStyles.containerClass}`}>
+    <RoundWrapper>
+      <div style={ROUND_FACE} className={`relative rounded-full ${themeStyles.containerClass}`}>
          {/* Washi Texture Overlay */}
          <div className="absolute inset-0 rounded-full opacity-30 bg-[url('https://www.transparenttextures.com/patterns/rice-paper.png')]"></div>
          
@@ -183,11 +193,7 @@ export const WashiClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, 
          {/* Minimal indices */}
          <div className="absolute inset-0 rounded-full">
            {[0, 3, 6, 9].map((i) => (
-             <div 
-               key={i} 
-               className={`absolute w-1 h-3 left-1/2 -ml-0.5 top-2 origin-center ${mode === 'dark' ? 'bg-[#d4af37]' : 'bg-red-800'}`}
-               style={{ transform: `rotate(${i * 30 * 3}deg) translate(0, 10px)` }} 
-             />
+             <HourMark key={i} hour={i} className={`w-1 h-3 top-4 ${mode === 'dark' ? 'bg-[#d4af37]' : 'bg-red-800'}`} />
            ))}
          </div>
 
@@ -202,13 +208,13 @@ export const WashiClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, 
          />
          {settings.showSeconds && (
            <div 
-             className={`absolute top-[10%] left-1/2 -ml-[0.5px] w-[1px] h-[45%] origin-bottom rounded-full ${themeStyles.accentClass}`}
+             className={`absolute top-[10%] left-1/2 -ml-[0.5px] w-[1px] h-[40%] origin-bottom rounded-full ${themeStyles.accentClass}`}
              style={{ transform: `rotate(${secondDeg}deg)` }}
            ></div>
          )}
          <div className={`absolute top-1/2 left-1/2 -ml-1 -mt-1 w-2 h-2 rounded-full ${mode === 'dark' ? 'bg-[#d4af37]' : 'bg-red-800'}`}></div>
       </div>
-    </AnimatedWrapper>
+    </RoundWrapper>
   );
 };
 
@@ -216,12 +222,12 @@ export const JaliClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, s
   const activeColorStyle = useActiveColor(settings, overrideColor);
 
   return (
-    <AnimatedWrapper>
-      <div className={`relative w-[90%] h-[90%] rounded-full ${themeStyles.containerClass} overflow-hidden`}>
+    <RoundWrapper>
+      <div style={ROUND_FACE} className={`relative rounded-full ${themeStyles.containerClass} overflow-hidden`}>
          {/* Shadow play from "lattice" */}
          <div className="absolute inset-0 rounded-full opacity-10 bg-[radial-gradient(circle_at_center,_transparent_40%,_black_100%)]"></div>
          
-         <div className={`z-10 flex flex-col items-center justify-center font-india ${themeStyles.textClass}`} style={activeColorStyle}>
+         <div className={`z-10 flex flex-col items-center justify-center max-sm:[zoom:0.6] font-india ${themeStyles.textClass}`} style={activeColorStyle}>
             <span className="text-xs tracking-widest mb-2 opacity-60">JALI</span>
             <div className="flex items-baseline">
                <span className="text-6xl font-bold drop-shadow-md">{getDisplayHours(time.hours, settings.is24Hour)}</span>
@@ -231,7 +237,7 @@ export const JaliClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, s
             {settings.showDate && <div className="mt-4 text-sm border-t border-current pt-1 opacity-80">{time.date}</div>}
          </div>
       </div>
-    </AnimatedWrapper>
+    </RoundWrapper>
   );
 };
 
@@ -353,12 +359,12 @@ export const JapanClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, 
   );
 };
 
-export const IndiaClock: React.FC<ClockFaceProps> = ({ time, themeStyles, settings, overrideColor }) => {
+export const IndiaClock: React.FC<ClockFaceProps> = ({ time, mode, themeStyles, settings, overrideColor }) => {
   const activeColorStyle = useActiveColor(settings, overrideColor);
   return (
     <AnimatedWrapper>
       <div className={`relative w-full h-full flex flex-col items-center justify-center ${themeStyles.textClass}`} style={activeColorStyle}>
-        <div className={`z-10 flex flex-col items-center border-y-2 py-6 px-12 backdrop-blur-sm shadow-xl rounded-full ${themeStyles.textClass.includes('white') ? 'bg-orange-950/50 border-orange-500/30' : 'bg-orange-50/80 border-orange-900/30'}`} style={{ borderColor: overrideColor ? `${overrideColor}40` : undefined }}>
+        <div className={`z-10 flex flex-col items-center border-y-2 py-6 px-12 backdrop-blur-sm shadow-xl rounded-full ${mode === 'dark' ? 'bg-orange-950/50 border-orange-500/30' : 'bg-orange-50/80 border-orange-900/30'}`} style={{ borderColor: overrideColor ? `${overrideColor}40` : undefined }}>
            <span className="font-india text-7xl tracking-wide drop-shadow-sm">
              {getDisplayHours(time.hours, settings.is24Hour)}<span className="text-4xl align-top opacity-60 px-1">:</span>{pad(time.minutes)}
            </span>
@@ -421,7 +427,7 @@ export const WordClock: React.FC<ClockFaceProps> = ({ time, themeStyles, setting
     <AnimatedWrapper>
       <div className={`grid grid-cols-6 gap-x-4 gap-y-2 text-2xl sm:text-4xl font-mono leading-relaxed text-center ${themeStyles.textClass}`}>
          <div className="col-span-6 flex justify-between px-8"><Word text="IT" active={true} /><Word text="IS" active={true} /><Word text="HALF" active={isHalf} /><Word text="TEN" active={isTenPast || isTenTo} /></div>
-         <div className="col-span-6 flex justify-between px-4"><Word text="QUARTER" active={isQuarterPast || isQuarterTo} /><Word text="TWENTY" active={(m >= 20 && m < 30) || (m >= 40 && m < 45)} /></div>
+         <div className="col-span-6 flex justify-between px-4"><Word text="QUARTER" active={isQuarterPast || isQuarterTo} /><Word text="TWENTY" active={(m >= 20 && m < 30) || (m >= 35 && m < 45)} /></div>
          <div className="col-span-6 flex justify-between px-8"><Word text="FIVE" active={(m >= 5 && m < 10) || (m >= 25 && m < 30) || (m >= 35 && m < 40) || (m >= 55)} /><Word text="MINUTES" active={!isOClock && !isHalf && !isQuarterPast && !isQuarterTo} /></div>
          <div className="col-span-6 flex justify-center gap-8"><Word text="PAST" active={isPast && !isOClock} /><Word text="TO" active={isTo && !isOClock} /></div>
          <div className="col-span-6 flex flex-wrap justify-center gap-4 px-4 mt-2 font-bold"><Word text="ONE" active={activeHour === 1} /><Word text="TWO" active={activeHour === 2} /><Word text="THREE" active={activeHour === 3} /><Word text="FOUR" active={activeHour === 4} /><Word text="FIVE" active={activeHour === 5} /><Word text="SIX" active={activeHour === 6} /><Word text="SEVEN" active={activeHour === 7} /><Word text="EIGHT" active={activeHour === 8} /><Word text="NINE" active={activeHour === 9} /><Word text="TEN" active={activeHour === 10} /><Word text="ELEVEN" active={activeHour === 11} /><Word text="TWELVE" active={activeHour === 12} /></div>

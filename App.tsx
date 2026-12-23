@@ -384,12 +384,12 @@ const App: React.FC = () => {
 
 
       {/* --- MAIN LAYOUT --- */}
-      <div className={`relative flex w-full max-w-7xl h-full transition-all duration-500 z-10 ${isWidgetMode ? 'h-screen max-w-none' : 'h-[85vh] lg:h-[90vh]'}`}>
+      <div className={`relative flex flex-col-reverse gap-4 lg:flex-row lg:gap-0 w-full transition-all duration-500 z-10 ${isWidgetMode ? 'h-screen' : 'max-w-7xl h-[94vh] lg:h-[90vh]'}`}>
         
         {/* Sidebar Dock - Premium Liquid Glass */}
         {!isWidgetMode && (
           <div className={`
-             absolute left-0 top-0 bottom-0 z-20 w-80 rounded-[2rem] flex flex-col overflow-hidden transition-all duration-500
+             relative h-[58%] w-full lg:absolute lg:left-0 lg:top-0 lg:bottom-0 lg:h-auto lg:w-80 z-20 rounded-[2rem] flex flex-col overflow-hidden transition-all duration-500
              ${glassSidebarClass} ${isDark ? 'text-white' : 'text-slate-800'}
           `}>
             {/* Header */}
@@ -481,7 +481,7 @@ const App: React.FC = () => {
             <div className="p-5 border-t border-white/5 space-y-3 relative">
                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
                {quote && (
-                  <div className={`p-4 rounded-2xl text-xs border backdrop-blur-md relative z-10 ${isDark ? 'bg-black/20 border-white/5' : 'bg-white/40 border-white/30'}`}>
+                  <div className={`hidden lg:block p-4 rounded-2xl text-xs border backdrop-blur-md relative z-10 ${isDark ? 'bg-black/20 border-white/5' : 'bg-white/40 border-white/30'}`}>
                     <p className="italic opacity-80 leading-relaxed font-medium">"{quote.text}"</p>
                     <p className="text-[10px] opacity-50 mt-2 text-right font-bold tracking-wider">— {quote.author}</p>
                   </div>
@@ -507,7 +507,7 @@ const App: React.FC = () => {
 
         {/* Main Clock Stage - Free Floating Glass Effect */}
         <div className={`
-            flex-1 relative flex items-center justify-center transition-all duration-700 ease-in-out
+            flex-1 min-h-0 relative flex items-center justify-center transition-all duration-700 ease-in-out
             ${!isWidgetMode ? 'ml-0 lg:ml-[340px]' : ''}
         `}>
           {/* Main clock scaler and container */}

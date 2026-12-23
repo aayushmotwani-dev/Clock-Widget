@@ -18,9 +18,14 @@ export const useAlarms = (currentTime: TimeState) => {
     localStorage.setItem('chrono_alarms', JSON.stringify(alarms));
   }, [alarms]);
 
+  const lastMinuteRef = useRef(Math.floor(currentTime.rawDate.getTime() / 60000));
+
   const checkAlarmTrigger = useCallback(() => {
-    // Only check when seconds are 0 to avoid multiple triggers per minute
-    if (currentTime.seconds !== 0) return;
+    // Check once per minute. The timer can skip a second, above all in a background tab,
+    // so waiting for second 0 would miss alarms.
+    const minute = Math.floor(currentTime.rawDate.getTime() / 60000);
+    if (minute === lastMinuteRef.current) return;
+    lastMinuteRef.current = minute;
 
     const currentDay = currentTime.rawDate.getDay(); // 0 = Sunday
     const hours24 = currentTime.hours;
@@ -40,7 +45,6 @@ export const useAlarms = (currentTime: TimeState) => {
 
     if (matchingAlarm) {
       setTriggeredAlarm(matchingAlarm);
-      playAlarmSound(matchingAlarm.sound);
 
       // If it's a one-time alarm, deactivate it after triggering
       if (matchingAlarm.repeatDays.length === 0) {
@@ -52,6 +56,14 @@ export const useAlarms = (currentTime: TimeState) => {
   useEffect(() => {
     checkAlarmTrigger();
   }, [checkAlarmTrigger]);
+
+  // Ring until the alarm is dismissed or snoozed
+  useEffect(() => {
+    if (!triggeredAlarm) return;
+    playAlarmSound(triggeredAlarm.sound);
+    const ring = setInterval(() => playAlarmSound(triggeredAlarm.sound), 2500);
+    return () => clearInterval(ring);
+  }, [triggeredAlarm]);
 
   const addAlarm = (time: string, label: string, sound: AlarmSoundType, repeatDays: number[] = [], snoozeDuration: number = 5) => {
     const newAlarm: Alarm = {
