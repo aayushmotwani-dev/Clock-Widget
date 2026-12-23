@@ -1,8 +1,14 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// The key is optional. GoogleGenAI throws without one, which would stop the whole app from loading.
+const apiKey = process.env.API_KEY;
+const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+const FALLBACK_QUOTE = { text: "Enjoy every moment.", author: "ChronoVerse" };
 
 export const getCulturalQuote = async (themeId: string): Promise<{ text: string; author: string }> => {
+  if (!ai) return FALLBACK_QUOTE;
+
   const modelId = 'gemini-3-flash-preview';
   
   let prompt = "";
@@ -49,9 +55,6 @@ export const getCulturalQuote = async (themeId: string): Promise<{ text: string;
     };
   } catch (error) {
     console.error("Failed to fetch quote", error);
-    return {
-      text: "Enjoy every moment.",
-      author: "ChronoVerse"
-    };
+    return FALLBACK_QUOTE;
   }
 };
