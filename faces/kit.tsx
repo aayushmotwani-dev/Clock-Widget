@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ClockSettings } from '../types';
 import { handAngles } from '../logic';
+import { sounds } from '../sounds';
+import type { Wind } from '../hooks/useWind';
+import { PARTS } from './parts';
 
 // Every face gets the same props. `mini` is set for the small previews in the strip.
 export interface FaceProps {
@@ -9,6 +12,9 @@ export interface FaceProps {
   dark: boolean;
   mini?: boolean;
   onChange?: (change: Partial<ClockSettings>) => void;
+  wind?: Wind; // only on the big clock
+  alarm?: number | null; // minutes after midnight of the next alarm
+  onAlarm?: () => void;
 }
 
 export const pad = (n: number) => String(n).padStart(2, '0');
@@ -106,12 +112,90 @@ export const useStopwatch = () => {
   };
 };
 
-// An invisible button over a key or pusher in the photo. x, y, w and h are in units of the drawing.
-export const Key: React.FC<{ of: [number, number]; x: number; y: number; w: number; h?: number; label: string; pressed?: boolean; round?: boolean; onClick: () => void }> =
-  ({ of: [W, H], x, y, w, h = w, label, pressed, round, onClick }) => (
-    <button type="button" className={`key ${round ? 'round' : ''}`} aria-label={label} aria-pressed={pressed} title={label} onClick={onClick}
-      style={{ left: `${50 + ((x - w / 2) / W) * 100}%`, top: `${50 + ((y - h / 2) / H) * 100}%`, width: `${(w / W) * 100}%`, height: `${(h / H) * 100}%` }} />
+type Rect = [x: number, y: number, w: number, h: number];
+export interface Area { of: [number, number]; x: number; y: number; w: number; h?: number } // in units of the drawing, x and y are the centre
+const percent = ({ of: [W, H], x, y, w, h = w }: Area): Rect => [50 + ((x - w / 2) / W) * 100, 50 + ((y - h / 2) / H) * 100, (w / W) * 100, (h / H) * 100];
+const place = ([x, y, w, h]: Rect): React.CSSProperties => ({ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` });
+
+// A moving part of the object, rendered on its own. Inside a button it is placed relative to that button.
+export interface PartName { of: string; part: string; dark: boolean }
+export const partUrl = ({ of, part, dark }: PartName) => `${import.meta.env.BASE_URL}faces/${of}-${dark ? 'dark' : 'light'}.${part}.webp`;
+export const Part: React.FC<PartName & { inside?: Rect; className?: string; style?: React.CSSProperties }> = ({ inside: [x, y, w, h] = [0, 0, 100, 100], className = '', style, ...name }) => {
+  const [px, py, pw, ph] = PARTS[name.of][name.part];
+  return <img className={`part ${className}`} alt="" draggable={false} src={partUrl(name)} style={{ ...place([((px - x) / w) * 100, ((py - y) / h) * 100, (pw / w) * 100, (ph / h) * 100]), ...style }} />;
+};
+
+// A key or pusher you can press. `under` puts it behind the case, so it slides in when pressed.
+export const Key: React.FC<Area & { label: string; pressed?: boolean; round?: boolean; under?: boolean; push?: string; part?: PartName; onClick: () => void }> =
+  ({ label, pressed, round, under, push, part, onClick, ...area }) => (
+    <button type="button" className={`key ${round ? 'round' : ''} ${under ? 'under' : ''} ${part ? 'real' : ''}`} aria-label={label} aria-pressed={pressed} title={label}
+      onPointerDown={sounds.press} onPointerUp={sounds.release} onClick={onClick} style={{ ...place(percent(area)), '--push': push } as React.CSSProperties}>
+      {part && <Part {...part} inside={percent(area)} />}
+    </button>
   );
+
+// Something that turns. A round one follows the pointer around its centre and reports degrees,
+// a wheel seen from the side reports pixels, up is positive. The mouse wheel and the arrow keys work too.
+export const Wheel: React.FC<Area & { label: string; text: string; side?: boolean; under?: boolean; teeth?: number; onTurn: (by: number) => void; onEnd?: () => void; children?: (inside: Rect) => React.ReactNode }> =
+  ({ label, text, side, under, teeth = 6, onTurn, onEnd, children, ...area }) => {
+    const box = useRef<HTMLDivElement>(null);
+    const from = useRef<number | null>(null);
+    const way = useRef(0);
+    const turn = (by: number) => {
+      const before = Math.floor(way.current / teeth);
+      way.current += by;
+      if (Math.floor(way.current / teeth) !== before) sounds.tooth();
+      onTurn(by);
+    };
+    const latest = useRef(turn), ended = useRef(onEnd);
+    latest.current = turn; ended.current = onEnd;
+    const read = (e: React.PointerEvent) => {
+      if (side) return -e.clientY;
+      const r = box.current!.getBoundingClientRect();
+      return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
+    };
+    useEffect(() => {
+      const el = box.current!;
+      const wheel = (e: WheelEvent) => { e.preventDefault(); latest.current(-Math.sign(e.deltaY) * teeth * 2); ended.current?.(); };
+      el.addEventListener('wheel', wheel, { passive: false });
+      return () => el.removeEventListener('wheel', wheel);
+    }, [teeth]);
+    const stop = () => { if (from.current !== null) { from.current = null; onEnd?.(); } };
+    return (
+      <div ref={box} role="slider" tabIndex={0} className={`key wheel ${side ? 'side' : 'round'} ${under ? 'under' : ''}`} aria-label={label} aria-valuenow={0} aria-valuetext={text} title={label} style={place(percent(area))}
+        onPointerDown={e => { e.stopPropagation(); if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); from.current = read(e); }}
+        onPointerMove={e => {
+          if (from.current === null) return;
+          const at = read(e);
+          const by = side ? at - from.current : ((at - from.current + 540) % 360) - 180; // the short way across 180 degrees
+          from.current = at;
+          if (by) turn(by);
+        }}
+        onPointerUp={stop} onPointerCancel={stop}
+        onKeyDown={e => {
+          const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+          if (!by) return;
+          e.preventDefault(); e.stopPropagation(); // the arrow keys change the clock everywhere else
+          turn(by * teeth * 2); onEnd?.();
+        }}>
+        {children?.(percent(area))}
+      </div>
+    );
+  };
+
+const MINUTE = 60_000;
+export const clockText = (now: Date) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+// The crown winds the hands. Three pictures with the teeth a third further each time make it turn.
+export const Crown: React.FC<Area & { name: string; part?: string; label?: string; dark: boolean; now: Date; wind: Wind }> = ({ name, part = 'crown', label = 'Turn the crown to wind the hands', dark, now, wind, ...area }) => {
+  const phase = ((Math.floor(-wind.shift / (5 * MINUTE)) % 3) + 3) % 3;
+  return (
+    <Wheel {...area} side under label={label} text={clockText(now)} onTurn={px => wind.by(px * 2 * MINUTE)} onEnd={wind.end}>
+      {inside => [0, 1, 2].map(k => <Part key={k} of={name} part={k ? `${part}_${k}` : part} dark={dark} inside={inside} style={{ visibility: k === phase ? 'visible' : 'hidden' }} />)}
+    </Wheel>
+  );
+};
+export const WatchCrown: React.FC<{ name: string } & Pick<FaceProps, 'dark' | 'now' | 'wind'>> = ({ wind, ...rest }) => (wind ? <Crown of={[300, 300]} x={113} y={0} w={32} h={44} wind={wind} {...rest} /> : null);
 
 // Seven segment digits
 const SEGMENTS = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'];

@@ -37,4 +37,5 @@ export interface ClockSettings {
   widgetColor: string | null;
 
   defaultSnoozeMinutes: number;
+  sounds: boolean; // clicks of the keys, crowns and wheels
 }

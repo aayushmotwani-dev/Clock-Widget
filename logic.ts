@@ -25,6 +25,29 @@ export const dueAlarms = (alarms: Alarm[], from: Date, to: Date): Alarm[] => {
   return due;
 };
 
+// Minutes after midnight of the alarm that rings next, or null
+export const nextAlarm = (alarms: Alarm[], now: Date): number | null => {
+  const at = now.getDay() * 1440 + now.getHours() * 60 + now.getMinutes();
+  let best = Infinity, minutes: number | null = null;
+  for (const a of alarms.filter(x => x.isActive)) {
+    const [h, m] = a.time.split(':').map(Number);
+    for (const day of a.repeatDays.length ? a.repeatDays : [0, 1, 2, 3, 4, 5, 6]) {
+      const wait = (day * 1440 + h * 60 + m - at + 10080) % 10080 || (a.repeatDays.length ? 10080 : 1440);
+      if (wait < best) { best = wait; minutes = h * 60 + m; }
+    }
+  }
+  return minutes;
+};
+
+// How far the dial is away from the real time: "2 h 10 min ahead", "3 days back"
+export const shiftText = (ms: number): string => {
+  const total = Math.round(Math.abs(ms) / 1000);
+  if (!total) return '';
+  const days = Math.floor(total / 86400), h = Math.floor(total / 3600) % 24, m = Math.floor(total / 60) % 60;
+  const parts = [days && `${days} ${days === 1 ? 'day' : 'days'}`, h && `${h} h`, m && `${m} min`].filter(Boolean).slice(0, 2);
+  return `${parts.join(' ') || `${total} s`} ${ms < 0 ? 'back' : 'ahead'}`;
+};
+
 export const snoozed = (alarm: Alarm, now: Date): Alarm => {
   const at = new Date(now.getTime() + alarm.snoozeDuration * MINUTE);
   return { ...alarm, id: `${alarm.id}-snooze`, time: `${pad(at.getHours())}:${pad(at.getMinutes())}`, isActive: true, repeatDays: [], isSnooze: true };

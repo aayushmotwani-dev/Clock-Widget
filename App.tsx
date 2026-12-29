@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTime } from './hooks/useTime';
 import { useAlarms } from './hooks/useAlarms';
 import { useStored } from './hooks/useStored';
-import { formatTime } from './logic';
+import { useWind, Wind } from './hooks/useWind';
+import { formatTime, nextAlarm, shiftText } from './logic';
+import { sounds } from './sounds';
 import { Face, FACES } from './faces';
 import { ClockSettings, QuoteData } from './types';
 import { AlarmManager } from './components/AlarmManager';
@@ -13,11 +15,11 @@ import { getCulturalQuote } from './services/geminiService';
 const CATEGORIES = [...new Set(FACES.map(f => f.category))];
 const WITH_QUOTE = ['apple', 'microsoft', 'washi', 'japan', 'india', 'jali', 'china'];
 
-const Clock: React.FC<{ face: Face; now: Date; settings: ClockSettings; color: string | null; mini?: boolean; onChange?: (change: Partial<ClockSettings>) => void }> = ({ face, now, settings, color, mini, onChange }) => {
+const Clock: React.FC<{ face: Face; now: Date; settings: ClockSettings; color: string | null; mini?: boolean; onChange?: (change: Partial<ClockSettings>) => void; wind?: Wind; alarm?: number | null; onAlarm?: () => void }> = ({ face, now, settings, color, mini, ...rest }) => {
   const dark = settings.themeMode === 'dark';
   return (
     <div className={`face ${face.id} ${face.watch ? 'watch' : ''} ${dark ? 'dark' : 'light'}`} style={{ '--ratio': face.ratio, '--accent': color ?? face.accent[dark ? 1 : 0] } as React.CSSProperties}>
-      <face.View {...{ now, settings, dark, mini, onChange }} />
+      <face.View {...{ now, settings, dark, mini, ...rest }} />
     </div>
   );
 };
@@ -65,6 +67,15 @@ const Strip = React.memo(({ current, minute, settings, onPick }: { current: stri
   );
 });
 
+// The big clock. Its crowns, knobs and wheels show another time for a moment.
+const Main: React.FC<Omit<React.ComponentProps<typeof Clock>, 'mini' | 'wind'>> = ({ now, ...rest }) => {
+  const wind = useWind();
+  return <>
+    <Clock {...rest} now={wind.shift ? new Date(now.getTime() + wind.shift) : now} wind={wind} />
+    <p className="shifted" hidden={!wind.shift}>{shiftText(wind.shift)}</p>
+  </>;
+};
+
 const App: React.FC = () => {
   const time = useTime();
   const [faceId, setFaceId] = useStored<string>('chrono_theme', 'swiss');
@@ -79,8 +90,10 @@ const App: React.FC = () => {
     widgetScale: 1.0,
     widgetColor: null,
     defaultSnoozeMinutes: 5,
+    sounds: true,
   });
   const change = useCallback((c: Partial<ClockSettings>) => setSettings(s => ({ ...s, ...c })), []);
+  sounds.on = settings.sounds;
   const [panel, setPanel] = useState<'alarms' | 'settings' | null>(null);
   const [isWidget, setIsWidget] = useState(false);
   const [showBar, setShowBar] = useState(false);
@@ -200,7 +213,7 @@ const App: React.FC = () => {
       <main className="stage" role="timer" aria-label={`${face.name}, ${formatTime(time.hours, time.minutes, settings.is24Hour)}`}
         onPointerDown={e => { swipe.current = [e.clientX, e.clientY]; }} onPointerUp={endSwipe} onPointerCancel={() => { swipe.current = null; }}>
         <div className="size" style={{ transform: `scale(${own ? settings.widgetScale : settings.scale})` }}>
-          <Clock key={face.id} face={face} now={time.rawDate} settings={settings} color={own ? settings.widgetColor : settings.customColor} onChange={change} />
+          <Main key={face.id} face={face} now={time.rawDate} settings={settings} color={own ? settings.widgetColor : settings.customColor} onChange={change} alarm={nextAlarm(alarms, time.rawDate)} onAlarm={() => setPanel(panel === 'alarms' ? null : 'alarms')} />
         </div>
       </main>
 

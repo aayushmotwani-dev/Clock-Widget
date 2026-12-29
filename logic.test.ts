@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayOfYear, devanagari, doubleHour, dueAlarms, formatTime, ghati, handAngles, isDaylight, kanjiNumber, moonPhase, snoozed, stopwatchText, subsolarPoint, timeInWords } from './logic.ts';
+import { dayOfYear, devanagari, doubleHour, dueAlarms, formatTime, ghati, handAngles, isDaylight, kanjiNumber, moonPhase, nextAlarm, shiftText, snoozed, stopwatchText, subsolarPoint, timeInWords } from './logic.ts';
 import type { Alarm } from './types.ts';
 
 const alarm = (time: string, extra: Partial<Alarm> = {}): Alarm =>
@@ -97,4 +97,23 @@ test('numbers in other scripts and the stopwatch', () => {
   assert.equal(devanagari('15:42'), '१५:४२');
   assert.equal(stopwatchText(83_456), '01:23.4');
   assert.equal(dayOfYear(at('23:59:59', 31)), 365);
+});
+
+test('the alarm hand points to the alarm that rings next', () => {
+  assert.equal(nextAlarm([], at('12:00:00')), null);
+  assert.equal(nextAlarm([alarm('07:30', { isActive: false })], at('12:00:00')), null);
+  assert.equal(nextAlarm([alarm('07:30'), alarm('18:00')], at('12:00:00')), 18 * 60);
+  assert.equal(nextAlarm([alarm('07:30'), alarm('18:00')], at('19:00:00')), 7 * 60 + 30);
+  assert.equal(nextAlarm([alarm('13:00', { repeatDays: [1] }), alarm('11:00')], at('12:00:00')), 11 * 60); // Monday is six days away
+  assert.equal(nextAlarm([alarm('12:00'), alarm('12:01')], at('12:00:30')), 12 * 60 + 1);
+});
+
+test('the distance to the real time is written out', () => {
+  const MIN = 60_000;
+  assert.equal(shiftText(0), '');
+  assert.equal(shiftText(130 * MIN), '2 h 10 min ahead');
+  assert.equal(shiftText(-90 * MIN), '1 h 30 min back');
+  assert.equal(shiftText(15_000), '15 s ahead');
+  assert.equal(shiftText(-24 * 60 * MIN), '1 day back');
+  assert.equal(shiftText(49 * 60 * MIN), '2 days 1 h ahead');
 });

@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { devanagari, ghati, moonPhase, stopwatchText } from '../logic';
-import { Facet, FaceProps, GOLD, Glass, Hand, Key, Layer, Photo, STEEL, angles, day, pad, polar, useStopwatch } from './kit';
+import { Facet, FaceProps, GOLD, Glass, Hand, Key, Layer, Part, Photo, STEEL, WatchCrown, Wheel, angles, day, pad, polar, useStopwatch } from './kit';
+import { useStored } from '../hooks/useStored';
 
 const LUME = '#dfe5cf';
 
-export const Swiss: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+// The yellow hand points to the next alarm, the yellow button opens the list.
+export const Swiss: React.FC<FaceProps> = ({ now, settings: s, dark, mini, alarm, onAlarm }) => {
   const a = angles(now);
   const ink = dark ? '#e9e8e3' : '#161616';
   return (
@@ -15,6 +17,7 @@ export const Swiss: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => 
           <text y="42" textAnchor="middle" fontSize="8" fill={ink} opacity=".62">{day(now, { weekday: 'short', day: 'numeric' })}</text>
         </Layer>
       )}
+      {alarm != null && <Hand w={250} angle={alarm / 2} lift={2}><path d="M-1.1 0L-.9 -54H.9L1.1 0ZM-2.6 -54H2.6L0 -61Z" fill="#e8a800" /></Hand>}
       <Hand w={250} angle={a.hour} lift={3}><rect x="-4" y="-49" width="8" height="58" rx="1" fill={ink} /></Hand>
       <Hand w={250} angle={a.minute} lift={4}><rect x="-2.6" y="-78" width="5.2" height="89" rx="1" fill={ink} /></Hand>
       {s.showSeconds && (
@@ -24,15 +27,22 @@ export const Swiss: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => 
         </Hand>
       )}
       {!s.showSeconds && <Layer w={250}><circle r="5" fill={ink} /></Layer>}
+      {onAlarm && <Key of={[250, 250]} x={81.5} y={81.5} w={27} round label="Open the alarms" part={{ of: 'swiss', part: 'alarm', dark }} onClick={onAlarm} />}
     </>
   );
 };
 
-export const Diver: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+// The bezel turns in 120 steps like on a real diving watch and stays where you leave it.
+export const Diver: React.FC<FaceProps> = ({ now, settings: s, dark, mini, wind }) => {
   const a = angles(now);
+  const [bezel, setBezel] = useStored('chrono_bezel', 0);
+  const turned = Math.round(bezel / 3) * 3;
   return (
     <>
       <Photo name="diver" {...{ dark, mini }} />
+      {!mini && <Part of="diver" part="bezel" dark={dark} style={{ transform: `rotate(${turned}deg)` }} />}
+      {wind && <Wheel of={[300, 300]} x={0} y={0} w={210} teeth={3} label="Turn the bezel to mark a time" text={`Mark at minute ${((turned / 6) % 60 + 60) % 60}`} onTurn={deg => setBezel(b => b + deg)} />}
+      <WatchCrown name="diver" {...{ dark, now, wind }} />
       {s.showDate && (
         <Layer w={300}><text x="60.2" y="3.1" textAnchor="middle" fontSize="8.6" fontWeight="600" fill="#17191c">{now.getDate()}</text></Layer>
       )}
@@ -56,7 +66,7 @@ export const Diver: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => 
 };
 
 // The two pushers work: start and stop on top, reset below.
-export const Chronograph: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+export const Chronograph: React.FC<FaceProps> = ({ now, settings: s, dark, mini, wind }) => {
   const a = angles(now);
   const watch = useStopwatch();
   const metal: [string, string] = dark ? STEEL : ['#6b7077', '#0c0d0f'];
@@ -69,6 +79,7 @@ export const Chronograph: React.FC<FaceProps> = ({ now, settings: s, dark, mini 
   return (
     <>
       <Photo name="chrono" {...{ dark, mini }} />
+      <WatchCrown name="chrono" {...{ dark, now, wind }} />
       {s.showSeconds && <Small at={[-37.5, 0]} angle={a.second} sweep={60} />}
       <Small at={[37.5, 0]} angle={(watch.ms / 60000) * 12} />
       <Small at={[0, 37.5]} angle={(watch.ms / 3600000) * 30} long={14} />
@@ -85,8 +96,8 @@ export const Chronograph: React.FC<FaceProps> = ({ now, settings: s, dark, mini 
       <Glass r={80} w={300} />
       {!mini && (
         <>
-          <Key of={[300, 300]} x={97} y={-52} w={34} label={watch.running ? 'Stop the stopwatch' : 'Start the stopwatch'} pressed={watch.running} round onClick={watch.toggle} />
-          <Key of={[300, 300]} x={97} y={52} w={34} label="Reset the stopwatch" round onClick={watch.reset} />
+          <Key of={[300, 300]} x={101} y={-54} w={32} under push="translate(-1.15cqw, .6cqw)" part={{ of: 'chrono', part: 'start', dark }} label={watch.running ? 'Stop the stopwatch' : 'Start the stopwatch'} pressed={watch.running} round onClick={watch.toggle} />
+          <Key of={[300, 300]} x={101} y={54} w={32} under push="translate(-1.15cqw, -.6cqw)" part={{ of: 'chrono', part: 'reset', dark }} label="Reset the stopwatch" round onClick={watch.reset} />
           {watch.ms > 0 && <div className="readout">{stopwatchText(watch.ms)}</div>}
         </>
       )}
@@ -101,12 +112,16 @@ const moonPath = (phase: number, r: number) => {
   return `M0 ${-r}A${r} ${r} 0 0 ${waxing ? 1 : 0} 0 ${r}A${Math.abs(k) * r} ${r} 0 0 ${(k > 0) === waxing ? 0 : 1} 0 ${-r}Z`;
 };
 
-export const Nebula: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+export const Nebula: React.FC<FaceProps> = ({ now, settings: s, dark, mini, wind }) => {
+  const days = useRef(0); // the moon moves by whole days, so the hands stay
   const a = angles(now);
   const metal: [string, string] = dark ? GOLD : ['#4e5a78', '#0d1430'];
   return (
     <>
       <Photo name="nebula" {...{ dark, mini }} />
+      <WatchCrown name="nebula" {...{ dark, now, wind }} />
+      {wind && <Wheel of={[300, 300]} x={0} y={40} w={48} teeth={12} label="Turn the moon to other days" text={day(now, { day: 'numeric', month: 'long' })} onEnd={wind.end}
+        onTurn={deg => { days.current += deg / 12; const whole = Math.trunc(days.current); days.current -= whole; wind.by(whole * 86_400_000); }} />}
       <Layer w={300}>
         <defs>
           <radialGradient id="moon" cx=".35" cy=".3" r=".85"><stop offset="0" stopColor="#fffaf0" /><stop offset=".6" stopColor="#e6d9bd" /><stop offset="1" stopColor="#a89a7c" /></radialGradient>
@@ -133,7 +148,7 @@ export const Nebula: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) =>
 };
 
 // A watch with Devanagari numerals, as they were worn all over India
-export const Samay: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+export const Samay: React.FC<FaceProps> = ({ now, settings: s, dark, mini, wind }) => {
   const a = angles(now);
   const metal: [string, string] = dark ? ['#fff0cf', '#8f7443'] : ['#4a5c92', '#0f1a3f'];
   const hand = (long: number, wide: number, angle: number) => (
@@ -142,6 +157,7 @@ export const Samay: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => 
   return (
     <>
       <Photo name="nagari" {...{ dark, mini }} />
+      <WatchCrown name="nagari" {...{ dark, now, wind }} />
       {s.showDate && (
         <Layer w={300}>
           <text y="42" textAnchor="middle" className="nagari" fontSize="8" fill={dark ? '#e6dcc2' : '#3a2822'}>{day(now, { weekday: 'long' }, 'hi-IN')}</text>

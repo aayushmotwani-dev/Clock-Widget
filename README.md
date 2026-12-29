@@ -32,11 +32,17 @@ Open it here: https://aayushmotwani-dev.github.io/Clock-Widget/
 - Cultural: Washi & Lacquer, Kyoto, Beijing
 - Experimental: Word Clock, Binary Matrix
 
-Some of them do more than show the time:
+The keys, crowns, knobs and switches work, with the mouse, a finger or the keyboard:
 
+- Turn the crown of a watch or the wheel of Retro Flip to wind the hands or cards to another time. After a moment they run back to the real time. The knobs of the Field Unit, the disc of the Tape Reel and the lens of the Archive Reader do the same.
+- The bezel of the Diver turns to mark a time and stays there.
 - The pushers of the Chronograph and the orange button of the Tape Reel run a stopwatch.
-- The four square keys of the Field Unit switch 24-hour time, seconds, date and light.
-- Nebula Elite shows the current phase of the moon.
+- The yellow button of Swiss Analog opens the alarms, and the yellow hand points to the next one.
+- The keys and switches on Field Unit, Archive Reader, Nixie Tube, Binary Matrix and Redmond change hours, seconds, date or light.
+
+Some show more than the time:
+
+- Nebula Elite shows the current phase of the moon. Turn the moon to see other days.
 - Mission HUD shows where on Earth it is day right now.
 - Yantra counts in ghati, the old Indian unit of 24 minutes, starting at 6 in the morning.
 - Beijing marks the current one of the twelve double hours.
@@ -44,7 +50,7 @@ Some of them do more than show the time:
 ## Features
 
 - Every clock has a light and a dark version.
-- 12/24-hour format, seconds, date, accent color and size can be changed. The browser remembers the settings and the chosen clock.
+- 12/24-hour format, seconds, date, accent color and size can be changed. The browser remembers the settings and the chosen clock. The clicks of the keys can be switched off.
 - Alarms ring once or on chosen weekdays, with three sounds and snooze. They only ring while the page is open, and some browsers stay silent until you have clicked on the page once.
 - Widget Mode shows only the clock, as large as the window allows, and can shuffle through all clocks.
 - Works on phones, upright and sideways.
@@ -75,7 +81,7 @@ npm test
 npm run typecheck
 ```
 
-The tests cover `logic.ts`: when an alarm is due, snoozing past midnight, the angles of the hands, the moon phase, day and night on Earth, ghati, double hours and the time in words. They need Node.js 22.18 or newer, which runs TypeScript directly.
+The tests cover `logic.ts`: when an alarm is due, which one is next, snoozing past midnight, the angles of the hands, the moon phase, day and night on Earth, ghati, double hours and the time in words. They need Node.js 22.18 or newer, which runs TypeScript directly.
 
 Every push to `main` runs the tests, builds the app and publishes it (`.github/workflows/pages.yml`).
 
@@ -86,7 +92,7 @@ Every push to `main` runs the tests, builds the app and publishes it (`.github/w
 
 ## Sources
 
-- The watches, cases and dials were modelled and rendered in Blender for this project. The hands, digits and maps are drawn live on top.
+- The watches, cases and dials were modelled and rendered in Blender for this project. Parts that move are separate pictures. The hands, digits and maps are drawn live on top.
 - The coastlines come from [Natural Earth](https://www.naturalearthdata.com) (public domain).
 - The fonts are Geist, Geist Mono, Newsreader, Bebas Neue, Rozha One and Noto Serif, all under the SIL Open Font License. They are served with the page, so it loads nothing from other sites.
 

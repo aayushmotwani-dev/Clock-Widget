@@ -32,6 +32,7 @@ export const SettingsMenu: React.FC<{ settings: ClockSettings; onChange: (change
       <Row label="24-Hour Clock" checked={s.is24Hour} onChange={is24Hour => onChange({ is24Hour })} />
       <Row label="Show Seconds" checked={s.showSeconds} onChange={showSeconds => onChange({ showSeconds })} />
       <Row label="Show Date" checked={s.showDate} onChange={showDate => onChange({ showDate })} />
+      <Row label="Clicks of Keys and Crowns" checked={s.sounds} onChange={sounds => onChange({ sounds })} />
     </section>
     <section>
       <h3>Appearance</h3>

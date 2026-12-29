@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { dayOfYear, isDaylight, stopwatchText, subsolarPoint } from '../logic';
-import { FaceProps, Hand, Key, Layer, Photo, Segments, ampm, angles, day, hours, pad, useStopwatch } from './kit';
+import { Crown, FaceProps, Hand, Key, Layer, Photo, Segments, ampm, angles, clockText, day, hours, pad, partUrl, Wheel, useStopwatch } from './kit';
+import { PARTS } from './parts';
 import { WORLD } from './world';
 
 // One card of the flip clock. The upper half of the old number falls down and becomes the lower half of the new one.
@@ -20,9 +21,10 @@ const Card: React.FC<{ value: string; note?: string; wide?: boolean; mini?: bool
   );
 };
 
-export const Flip: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => (
+export const Flip: React.FC<FaceProps> = ({ now, settings: s, dark, mini, wind }) => (
   <>
     <Photo name="flip" {...{ dark, mini }} />
+    {wind && <Crown name="flip" part="wheel" label="Turn the wheel to flip the cards" of={[380, 212.8]} x={182} y={0} w={22} h={56} {...{ dark, now, wind }} />}
     <div className="layer flip">
       <Card value={pad(hours(now, s))} note={s.is24Hour ? undefined : ampm(now)} wide={!s.showSeconds} mini={mini} />
       <Card value={pad(now.getMinutes())} note={s.showDate ? day(now, { weekday: 'short', day: 'numeric', month: 'short' }) : undefined} wide={!s.showSeconds} mini={mini} />
@@ -31,7 +33,7 @@ export const Flip: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => (
   </>
 );
 
-export const Nixie: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+export const Nixie: React.FC<FaceProps> = ({ now, settings: s, dark, mini, onChange }) => {
   const text = pad(hours(now, s)) + pad(now.getMinutes()) + (s.showSeconds ? pad(now.getSeconds()) : '  ');
   const digit = (c: string, i: number, className: string) => (
     <text key={`${i}${c}`} className={className} textAnchor="middle" transform={`translate(${[-142, -93, -24.5, 24.5, 93, 142][i]} 22.5) scale(1 1.42)`}>{c}</text>
@@ -50,6 +52,11 @@ export const Nixie: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => 
         {(s.showSeconds ? [-59, 59] : [-59]).flatMap(x => [-16, 16].map(y => <g key={`${x}${y}`}><circle cx={x} cy={y} r="9" fill="url(#tube)" /><circle cx={x} cy={y} r="1.7" fill="#ffc890" /></g>))}
         {s.showDate && <text className="plate" y="74" textAnchor="middle">{day(now, { weekday: 'long', day: 'numeric', month: 'long' })}{s.is24Hour ? '' : `, ${ampm(now)}`}</text>}
       </Layer>
+      {onChange && <>
+        <Layer w={370} h={185} className="nixie"><text className="plate" x="-139" y="74">24 h</text><text className="plate" x="139" y="74" textAnchor="end">sec</text></Layer>
+        <Key of={[370, 185]} x={-156} y={71.5} w={22} round label="24-hour clock" pressed={s.is24Hour} part={{ of: 'nixie', part: 'hours', dark }} onClick={() => onChange({ is24Hour: !s.is24Hour })} />
+        <Key of={[370, 185]} x={156} y={71.5} w={22} round label="Show seconds" pressed={s.showSeconds} part={{ of: 'nixie', part: 'seconds', dark }} onClick={() => onChange({ showSeconds: !s.showSeconds })} />
+      </>}
     </>
   );
 };
@@ -68,10 +75,11 @@ export const Cupertino: React.FC<FaceProps> = ({ now, settings: s, dark }) => (
   </Layer>
 );
 
-export const Redmond: React.FC<FaceProps> = ({ now, settings: s, dark }) => {
+export const Redmond: React.FC<FaceProps> = ({ now, settings: s, dark, onChange }) => {
   const tile = dark ? '#262a31' : '#ffffff', ink = dark ? '#fff' : '#1a1c20';
   const done = (now.getHours() * 60 + now.getMinutes()) / 1440;
   return (
+    <>
     <Layer w={420} h={250} className="redmond">
       <g fill={ink}>
         <rect x="-205" y="-120" width="270" height="160" fill="var(--accent)" />
@@ -93,6 +101,12 @@ export const Redmond: React.FC<FaceProps> = ({ now, settings: s, dark }) => {
         <rect x="-55" y="102" width="248" height="3" fill={ink} opacity=".16" /><rect x="-55" y="102" width={248 * done} height="3" fill="var(--accent)" />
       </g>
     </Layer>
+    {onChange && <>
+      <Key of={[420, 250]} x={-70} y={-40} w={270} h={160} label="24-hour clock" pressed={s.is24Hour} onClick={() => onChange({ is24Hour: !s.is24Hour })} />
+      <Key of={[420, 250]} x={138} y={-40} w={134} h={160} label="Show date" pressed={s.showDate} onClick={() => onChange({ showDate: !s.showDate })} />
+      <Key of={[420, 250]} x={-139} y={83} w={132} h={74} label="Show seconds" pressed={s.showSeconds} onClick={() => onChange({ showSeconds: !s.showSeconds })} />
+    </>}
+    </>
   );
 };
 
@@ -171,7 +185,7 @@ export const Dots: React.FC<FaceProps> = ({ now, settings: s, dark }) => {
 };
 
 // The four keys change real settings, the knobs point to seconds, minutes and hours.
-export const FieldUnit: React.FC<FaceProps> = ({ now, settings: s, dark, mini, onChange }) => {
+export const FieldUnit: React.FC<FaceProps> = ({ now, settings: s, dark, mini, onChange, wind }) => {
   const a = angles(now);
   const label = dark ? '#d9d8d3' : '#24241f', off = '#1c1d1e', on = '#f4f3ee';
   const weekday = (now.getDay() + 6) % 7;
@@ -206,14 +220,19 @@ export const FieldUnit: React.FC<FaceProps> = ({ now, settings: s, dark, mini, o
           <rect x="-1" y="-14" width="2" height="9" rx="1" fill={(i === 1 ? dark : i === 2 ? !dark : false) ? '#222' : '#fff'} />
         </Hand>
       ))}
-      {!mini && onChange && keys.map(([t, name, active, change], i) => <Key key={t} of={[360, 244.8]} x={i * 45.55} y={66} w={32} label={name} pressed={active} onClick={() => onChange(change)} />)}
+      {wind && ['seconds', 'minutes', 'hours'].map((t, i) => (
+        <Wheel key={t} of={[360, 244.8]} x={-136.65 + i * 45.55} y={60} w={38} teeth={6} label={`Turn the ${t}`} text={clockText(now)} onTurn={deg => wind.by((deg / 360) * [60, 3600, 43200][i] * 1000)} onEnd={wind.end} />
+      ))}
+      {!mini && onChange && keys.map(([t, name, active, change], i) => <Key key={t} of={[360, 244.8]} x={i * 45.55} y={66} w={32} label={name} pressed={active} part={{ of: 'unit', part: `key${i + 1}`, dark }} onClick={() => onChange(change)} />)}
     </>
   );
 };
 
 // A recorder that turns once a minute. The orange button runs the stopwatch: start, stop, back to the time.
-export const Reel: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
-  const a = angles(now);
+const HUB = (PARTS.reel.hub[2] / 100) * 290;
+export const Reel: React.FC<FaceProps> = ({ now, settings: s, dark, mini, wind }) => {
+  const held = !!wind?.shift; // turned by hand
+  const angle = held ? angles(now).second + now.getMilliseconds() * 0.006 : angles(now).second;
   const watch = useStopwatch();
   const showWatch = watch.running || watch.ms > 0;
   const press = () => (watch.running || watch.ms === 0 ? watch.toggle() : watch.reset());
@@ -221,10 +240,11 @@ export const Reel: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
   return (
     <>
       <Photo name="reel" {...{ dark, mini }} />
-      <Hand key={now.getMinutes()} w={290} at={[0, -22]} angle={s.showSeconds ? a.second : 0} sweep={s.showSeconds ? 60 : undefined} lift={0}>
+      <Hand key={held ? 'held' : now.getMinutes()} w={290} at={[0, -22]} angle={s.showSeconds || held ? angle : 0} sweep={s.showSeconds && !held ? 60 : undefined} lift={0}>
+        {!mini && <image href={partUrl({ of: 'reel', part: 'hub', dark })} x={-HUB / 2} y={-HUB / 2} width={HUB} height={HUB} />}
         <circle cy="-82" r="4.4" fill="var(--accent)" />
         <path d="M0 -36V-72" stroke={mark} strokeWidth=".7" opacity=".7" />
-        <g fill={mark} textAnchor="middle" className="reel"><text y="-9" fontSize="6">one turn</text><text y="-1" fontSize="6">a minute</text></g>
+        <g fill={mark} textAnchor="middle" className="reel"><text y="40" fontSize="6">one turn</text><text y="48" fontSize="6">a minute</text></g>
       </Hand>
       <Layer w={290} className="reel">
         {showWatch
@@ -233,12 +253,13 @@ export const Reel: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
         <text x="35" y="105" fontSize="6" textAnchor="end" fill="#a9a8a3">{showWatch ? (watch.running ? 'rec' : 'stop') : s.is24Hour ? '' : ampm(now).toLowerCase()}</text>
         {s.showDate && <text x="0" y="79.5" fontSize="6" textAnchor="middle" fill={mark}>{day(now, { weekday: 'long', day: 'numeric', month: 'long' }).toLowerCase()}</text>}
       </Layer>
-      {!mini && <Key of={[290, 290]} x={70} y={102} w={30} round label={watch.running ? 'Stop the stopwatch' : showWatch ? 'Back to the time' : 'Start the stopwatch'} pressed={watch.running} onClick={press} />}
+      {wind && <Wheel of={[290, 290]} x={0} y={-22} w={190} teeth={6} label="Turn the disc" text={clockText(now)} onTurn={deg => wind.by((deg / 360) * 60_000)} onEnd={wind.end} />}
+      {!mini && <Key of={[290, 290]} x={70} y={102} w={30} round part={{ of: 'reel', part: 'button', dark }} label={watch.running ? 'Stop the stopwatch' : showWatch ? 'Back to the time' : 'Start the stopwatch'} pressed={watch.running} onClick={press} />}
     </>
   );
 };
 
-export const Binary: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) => {
+export const Binary: React.FC<FaceProps> = ({ now, settings: s, dark, mini, onChange }) => {
   const digits = [...pad(hours(now, s)), ...pad(now.getMinutes()), ...(s.showSeconds ? pad(now.getSeconds()) : '  ')];
   const xs = [-122, -74, -24, 24, 74, 122];
   const ink = dark ? '#b9b8b3' : '#2a2a27';
@@ -254,9 +275,14 @@ export const Binary: React.FC<FaceProps> = ({ now, settings: s, dark, mini }) =>
           {[8, 4, 2, 1].map((bit, r) => <text key={bit} x="-152" y={-54.4 + r * 37}>{bit}</text>)}
           {digits.map((d, i) => <text key={i} x={xs[i]} y="83" fontSize="11">{d}</text>)}
           {!s.is24Hour && <text x="152" y="83">{ampm(now)}</text>}
+          <text x="151.5" y="-41" fontSize="6">24 h</text><text x="151.5" y="-4" fontSize="6">sec</text>
           {s.showDate && <text y="-80" fontSize="7">{day(now, { weekday: 'long', day: 'numeric', month: 'long' })}</text>}
         </g>
       </Layer>
+      {onChange && <>
+        <Key of={[360, 216]} x={151.5} y={-57} w={22} label="24-hour clock" pressed={s.is24Hour} part={{ of: 'binary', part: 'hours', dark }} onClick={() => onChange({ is24Hour: !s.is24Hour })} />
+        <Key of={[360, 216]} x={151.5} y={-20} w={22} label="Show seconds" pressed={s.showSeconds} part={{ of: 'binary', part: 'seconds', dark }} onClick={() => onChange({ showSeconds: !s.showSeconds })} />
+      </>}
     </>
   );
 };
