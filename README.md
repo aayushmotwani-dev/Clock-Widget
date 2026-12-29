@@ -4,6 +4,10 @@
 
 Open it here: https://aayushmotwani-dev.github.io/Clock-Widget/
 
+![Turning the bezel and crown of a watch, a stopwatch, a switch and the cards of a flip clock](docs/moving.webp)
+
+The parts are not just drawn on. Crowns, bezels, knobs, keys and switches can be used.
+
 ![Archive Reader, a worn instrument with a lens and an amber screen](docs/archive-reader.jpg)
 
 | Chronograph | Field Unit, light mode |
@@ -32,7 +36,9 @@ Open it here: https://aayushmotwani-dev.github.io/Clock-Widget/
 - Cultural: Washi & Lacquer, Kyoto, Beijing
 - Experimental: Word Clock, Binary Matrix
 
-The keys, crowns, knobs and switches work, with the mouse, a finger or the keyboard:
+## What you can turn and press
+
+With the mouse, a finger or the keyboard:
 
 - Turn the crown of a watch or the wheel of Retro Flip to wind the hands or cards to another time. After a moment they run back to the real time. The knobs of the Field Unit, the disc of the Tape Reel and the lens of the Archive Reader do the same.
 - The bezel of the Diver turns to mark a time and stays there.
@@ -40,7 +46,7 @@ The keys, crowns, knobs and switches work, with the mouse, a finger or the keybo
 - The yellow button of Swiss Analog opens the alarms, and the yellow hand points to the next one.
 - The keys and switches on Field Unit, Archive Reader, Nixie Tube, Binary Matrix and Redmond change hours, seconds, date or light.
 
-Some show more than the time:
+Some clocks show more than the time:
 
 - Nebula Elite shows the current phase of the moon. Turn the moon to see other days.
 - Mission HUD shows where on Earth it is day right now.
