@@ -31,7 +31,7 @@ export const THEMES: Theme[] = [
     category: 'Table Top',
     type: 'table',
     fontFamily: 'font-flip',
-    backgroundImage: 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?q=80&w=2000&auto=format&fit=crop',
+    backgroundImage: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?q=80&w=2000&auto=format&fit=crop',
     description: 'Classic mechanical split-flap display from the 70s.',
     modes: {
       light: {
@@ -175,6 +175,7 @@ export const THEMES: Theme[] = [
     fontFamily: 'font-japan',
     backgroundImage: 'https://images.unsplash.com/photo-1528164344705-47542687000d?q=80&w=2000&auto=format&fit=crop',
     description: 'Deep urushi lacquer with gold flakes and textured paper.',
+    freestanding: true,
     modes: {
       light: {
         containerClass: 'bg-[#f4f1e8] border border-stone-300 shadow-xl rounded-full aspect-square flex items-center justify-center bg-[url("https://www.transparenttextures.com/patterns/washi.png")]',
@@ -244,6 +245,7 @@ export const THEMES: Theme[] = [
     fontFamily: 'font-india',
     backgroundImage: 'https://images.unsplash.com/photo-1599661046289-e31897846e41?q=80&w=2000&auto=format&fit=crop',
     description: 'Shadow play dial inspired by intricate stone lattice work.',
+    freestanding: true,
     modes: {
       light: {
         containerClass: 'bg-[#fdfbf7] border-4 border-[#dcd0b8] shadow-inner rounded-full aspect-square flex items-center justify-center bg-[url("https://www.transparenttextures.com/patterns/hexellence.png")]',

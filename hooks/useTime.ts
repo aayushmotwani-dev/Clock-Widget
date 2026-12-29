@@ -5,32 +5,23 @@ export const useTime = (): TimeState => {
   const [time, setTime] = useState<Date>(new Date());
 
   useEffect(() => {
-    // Update every 100ms for smoother analog clock movement if needed, 
-    // but 1000ms is standard. Let's do 1000ms for efficiency unless requested.
-    // For analog clocks, we might want sub-second updates, but let's stick to 1s for now to save battery.
-    const timer = setInterval(() => {
+    // Wait for the start of the next second each time. A fixed 1000 ms interval drifts and skips seconds.
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
       setTime(new Date());
-    }, 1000);
-
-    return () => clearInterval(timer);
+      timer = setTimeout(tick, 1000 - (Date.now() % 1000));
+    };
+    timer = setTimeout(tick, 1000 - (Date.now() % 1000));
+    return () => clearTimeout(timer);
   }, []);
 
-  const hoursRaw = time.getHours();
-  const ampm = hoursRaw >= 12 ? 'PM' : 'AM';
-  
-  const dateOptions: Intl.DateTimeFormatOptions = { 
-    weekday: 'long', 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
-  };
-
+  const hours = time.getHours();
   return {
-    hours: hoursRaw,
+    hours,
     minutes: time.getMinutes(),
     seconds: time.getSeconds(),
-    ampm,
-    date: time.toLocaleDateString('en-US', dateOptions),
+    ampm: hours >= 12 ? 'PM' : 'AM',
+    date: time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
     rawDate: time
   };
 };

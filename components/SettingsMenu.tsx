@@ -45,7 +45,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onUpdate, 
       >
         <div className="p-6 pb-0 flex justify-between items-center">
           <h2 className="text-xl font-bold tracking-tight drop-shadow-sm">Settings</h2>
-          <button onClick={onClose} className="p-2 hover:bg-black/5 rounded-full transition-colors">
+          <button onClick={onClose} aria-label="Close settings" className="p-2 hover:bg-black/5 rounded-full transition-colors">
             <svg className="w-5 h-5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -79,7 +79,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onUpdate, 
                    <span className="text-xs opacity-60">{Math.round(settings.scale * 100)}%</span>
                  </div>
                  <input 
-                   type="range" min="0.5" max="1.5" step="0.05"
+                   type="range" aria-label="Base scale" min="0.5" max="1.5" step="0.05"
                    value={settings.scale}
                    onChange={(e) => updateSetting('scale', parseFloat(e.target.value))}
                    className="w-full h-2 bg-black/10 rounded-lg appearance-none cursor-pointer accent-blue-500"
@@ -99,7 +99,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onUpdate, 
                          Automatically switch to these settings when entering frameless Widget Mode.
                        </span>
                      </div>
-                     <Toggle checked={settings.enableWidgetOverrides} onChange={(v) => updateSetting('enableWidgetOverrides', v)} />
+                     <Toggle label="Own settings for Widget Mode" checked={settings.enableWidgetOverrides} onChange={(v) => updateSetting('enableWidgetOverrides', v)} />
                   </div>
                   
                   {settings.enableWidgetOverrides && (
@@ -110,7 +110,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onUpdate, 
                           <span className="text-xs opacity-60">{Math.round(settings.widgetScale * 100)}%</span>
                         </div>
                         <input 
-                          type="range" min="0.5" max="2.0" step="0.05"
+                          type="range" aria-label="Widget scale" min="0.5" max="2.0" step="0.05"
                           value={settings.widgetScale}
                           onChange={(e) => updateSetting('widgetScale', parseFloat(e.target.value))}
                           className="w-full h-2 bg-black/10 rounded-lg appearance-none cursor-pointer accent-blue-500"
@@ -163,12 +163,15 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onUpdate, 
 const ToggleRow = ({ label, checked, onChange }: { label: string, checked: boolean, onChange: (v: boolean) => void }) => (
   <div className="flex items-center justify-between py-1">
     <span className="font-medium text-sm">{label}</span>
-    <Toggle checked={checked} onChange={onChange} />
+    <Toggle label={label} checked={checked} onChange={onChange} />
   </div>
 );
 
-const Toggle = ({ checked, onChange }: { checked: boolean, onChange: (v: boolean) => void }) => (
+const Toggle = ({ label, checked, onChange }: { label: string, checked: boolean, onChange: (v: boolean) => void }) => (
   <button 
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
     onClick={() => onChange(!checked)}
     className={`w-10 h-5 rounded-full relative transition-colors ${checked ? 'bg-blue-600' : 'bg-slate-500/30'}`}
   >
@@ -187,6 +190,8 @@ const ColorPicker = ({ selected, onSelect, small }: { selected: string | null, o
           ${small ? 'h-6 w-6' : ''}
         `}
         title={color.label}
+        aria-label={color.label}
+        aria-pressed={selected === color.value}
         style={{ backgroundColor: color.value || 'transparent' }}
       >
           {!color.value && (

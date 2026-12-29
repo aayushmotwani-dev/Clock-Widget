@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alarm, AlarmSoundType } from '../types';
+import { formatTime } from '../logic';
 
 interface AlarmManagerProps {
   alarms: Alarm[];
@@ -7,11 +8,15 @@ interface AlarmManagerProps {
   onRemove: (id: string) => void;
   onToggle: (id: string) => void;
   isDarkMode: boolean;
+  is24Hour: boolean;
 }
 
-const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRemove, onToggle, isDarkMode }) => {
+const repeatText = (days: number[]) =>
+  days.length === 0 ? 'Once' : days.length === 7 ? 'Every day' : days.map(d => DAYS[d]).join(' ');
+
+export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRemove, onToggle, isDarkMode, is24Hour }) => {
   const [newTime, setNewTime] = useState('');
   const [newLabel, setNewLabel] = useState('');
   const [sound, setSound] = useState<AlarmSoundType>('digital');
@@ -55,7 +60,8 @@ export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRem
         <form onSubmit={handleSubmit} className={`p-4 rounded-xl border animate-in slide-in-from-top-2 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100 border-slate-200'} space-y-4`}>
           <div className="flex space-x-2">
             <input 
-              type="time" 
+              type="time"
+              aria-label="Alarm time"
               value={newTime}
               onChange={(e) => setNewTime(e.target.value)}
               required
@@ -64,6 +70,7 @@ export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRem
             <input 
               type="text" 
               placeholder="Label (optional)"
+              aria-label="Alarm label"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
               className={inputClass}
@@ -77,6 +84,8 @@ export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRem
                 <button
                   key={i}
                   type="button"
+                  aria-label={day}
+                  aria-pressed={repeatDays.includes(i)}
                   onClick={() => toggleDay(i)}
                   className={`w-8 h-8 rounded-full text-xs font-bold transition-all ${
                     repeatDays.includes(i) 
@@ -84,7 +93,7 @@ export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRem
                       : 'bg-black/5 hover:bg-black/10 text-slate-500'
                   }`}
                 >
-                  {day}
+                  {day[0]}
                 </button>
               ))}
             </div>
@@ -133,27 +142,31 @@ export const AlarmManager: React.FC<AlarmManagerProps> = ({ alarms, onAdd, onRem
           >
             <div className="flex flex-col">
               <span className={`text-xl font-mono leading-none ${!alarm.isActive && 'opacity-40'} ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>
-                {alarm.time}
+                {formatTime(+alarm.time.slice(0, 2), +alarm.time.slice(3), is24Hour)}
               </span>
               <div className="flex items-center gap-2 mt-1">
                  <span className={`text-[10px] font-medium ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>{alarm.label || 'Alarm'}</span>
                  <span className="text-[10px] opacity-40">•</span>
                  <span className={`text-[9px] uppercase tracking-wide ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>
-                    {alarm.repeatDays.length === 0 ? 'Once' : (alarm.repeatDays.length === 7 ? 'Every day' : 'Custom')}
+                    {alarm.isSnooze ? 'Snoozed' : repeatText(alarm.repeatDays)}
                  </span>
               </div>
             </div>
             
             <div className="flex items-center space-x-4">
               <button 
+                role="switch"
+                aria-checked={alarm.isActive}
+                aria-label={`Alarm ${alarm.time} ${alarm.label}`}
                 onClick={() => onToggle(alarm.id)}
                 className={`w-10 h-6 rounded-full relative transition-colors ${alarm.isActive ? 'bg-green-500' : 'bg-slate-500/30'}`}
               >
                 <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${alarm.isActive ? 'left-5' : 'left-1'}`}></div>
               </button>
               <button 
+                aria-label={`Delete alarm ${alarm.time} ${alarm.label}`}
                 onClick={() => onRemove(alarm.id)}
-                className="opacity-0 group-hover:opacity-100 p-2 hover:bg-red-500/10 hover:text-red-500 rounded-full transition-all text-slate-500"
+                className="opacity-60 hover:opacity-100 p-2 hover:bg-red-500/10 hover:text-red-500 rounded-full transition-all text-slate-500"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />

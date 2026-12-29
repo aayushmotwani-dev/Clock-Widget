@@ -1,13 +1,8 @@
-import { GoogleGenAI, Type } from "@google/genai";
-
-// The key is optional. GoogleGenAI throws without one, which would stop the whole app from loading.
+// The key is optional. Without one there is no quote and the app shows the theme description instead.
 const apiKey = process.env.API_KEY;
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
-const FALLBACK_QUOTE = { text: "Enjoy every moment.", author: "ChronoVerse" };
-
-export const getCulturalQuote = async (themeId: string): Promise<{ text: string; author: string }> => {
-  if (!ai) return FALLBACK_QUOTE;
+export const getCulturalQuote = async (themeId: string): Promise<{ text: string; author: string } | null> => {
+  if (!apiKey) return null;
 
   const modelId = 'gemini-3-flash-preview';
   
@@ -33,6 +28,9 @@ export const getCulturalQuote = async (themeId: string): Promise<{ text: string;
   }
 
   try {
+    // Loaded on demand, so visitors without a key do not download the Gemini client
+    const { GoogleGenAI, Type } = await import("@google/genai");
+    const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
       model: modelId,
       contents: prompt,
@@ -49,12 +47,9 @@ export const getCulturalQuote = async (themeId: string): Promise<{ text: string;
     });
 
     const json = JSON.parse(response.text || '{}');
-    return {
-      text: json.text || "Time is gold.",
-      author: json.author || "Unknown"
-    };
+    return json.text ? { text: json.text, author: json.author || "Unknown" } : null;
   } catch (error) {
     console.error("Failed to fetch quote", error);
-    return FALLBACK_QUOTE;
+    return null;
   }
 };

@@ -1,61 +1,26 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Alarm, TimeState, AlarmSoundType } from '../types';
+import { dueAlarms, snoozed } from '../logic';
+import { useStored } from './useStored';
 
 export const useAlarms = (currentTime: TimeState) => {
-  const [alarms, setAlarms] = useState<Alarm[]>(() => {
-    try {
-      const saved = localStorage.getItem('chrono_alarms');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  
-  const [triggeredAlarm, setTriggeredAlarm] = useState<Alarm | null>(null);
+  const [alarms, setAlarms] = useStored<Alarm[]>('chrono_alarms', []);
+  // Several alarms can be due in the same minute. They ring one after the other.
+  const [ringing, setRinging] = useState<Alarm[]>([]);
+  const triggeredAlarm = ringing[0] ?? null;
   const audioContextRef = useRef<AudioContext | null>(null);
+  const lastCheckRef = useRef(currentTime.rawDate);
 
   useEffect(() => {
-    localStorage.setItem('chrono_alarms', JSON.stringify(alarms));
-  }, [alarms]);
-
-  const lastMinuteRef = useRef(Math.floor(currentTime.rawDate.getTime() / 60000));
-
-  const checkAlarmTrigger = useCallback(() => {
-    // Check once per minute. The timer can skip a second, above all in a background tab,
-    // so waiting for second 0 would miss alarms.
-    const minute = Math.floor(currentTime.rawDate.getTime() / 60000);
-    if (minute === lastMinuteRef.current) return;
-    lastMinuteRef.current = minute;
-
-    const currentDay = currentTime.rawDate.getDay(); // 0 = Sunday
-    const hours24 = currentTime.hours;
-    const current24h = `${hours24.toString().padStart(2, '0')}:${currentTime.minutes.toString().padStart(2, '0')}`;
-
-    const matchingAlarm = alarms.find(a => {
-      if (!a.isActive) return false;
-      if (a.time !== current24h) return false;
-      
-      // If repeatDays is empty, it's a one-time alarm (triggers any day it matches)
-      // If repeatDays has values, current day must be in it.
-      if (a.repeatDays.length > 0 && !a.repeatDays.includes(currentDay)) {
-        return false;
-      }
-      return true;
-    });
-
-    if (matchingAlarm) {
-      setTriggeredAlarm(matchingAlarm);
-
-      // If it's a one-time alarm, deactivate it after triggering
-      if (matchingAlarm.repeatDays.length === 0) {
-        toggleAlarm(matchingAlarm.id, false);
-      }
-    }
-  }, [currentTime.hours, currentTime.minutes, currentTime.seconds, currentTime.rawDate, alarms]);
-
-  useEffect(() => {
-    checkAlarmTrigger();
-  }, [checkAlarmTrigger]);
+    const due = dueAlarms(alarms, lastCheckRef.current, currentTime.rawDate);
+    lastCheckRef.current = currentTime.rawDate;
+    if (due.length === 0) return;
+    setRinging(prev => [...prev, ...due]);
+    // A one-time alarm switches itself off, a snoozed one disappears.
+    setAlarms(prev => prev
+      .filter(a => !(a.isSnooze && due.includes(a)))
+      .map(a => (due.includes(a) && a.repeatDays.length === 0 ? { ...a, isActive: false } : a)));
+  }, [currentTime.rawDate, alarms]);
 
   // Ring until the alarm is dismissed or snoozed
   useEffect(() => {
@@ -65,7 +30,7 @@ export const useAlarms = (currentTime: TimeState) => {
     return () => clearInterval(ring);
   }, [triggeredAlarm]);
 
-  const addAlarm = (time: string, label: string, sound: AlarmSoundType, repeatDays: number[] = [], snoozeDuration: number = 5) => {
+  const addAlarm = (time: string, label: string, sound: AlarmSoundType, repeatDays: number[], snoozeDuration: number) => {
     const newAlarm: Alarm = {
       id: Date.now().toString(),
       time,
@@ -82,27 +47,16 @@ export const useAlarms = (currentTime: TimeState) => {
     setAlarms(prev => prev.filter(a => a.id !== id));
   };
 
-  const toggleAlarm = (id: string, forceState?: boolean) => {
-    setAlarms(prev => prev.map(a => a.id === id ? { ...a, isActive: forceState !== undefined ? forceState : !a.isActive } : a));
+  const toggleAlarm = (id: string) => {
+    setAlarms(prev => prev.map(a => a.id === id ? { ...a, isActive: !a.isActive } : a));
   };
 
-  const dismissAlarm = () => {
-    setTriggeredAlarm(null);
-  };
+  const dismissAlarm = () => setRinging(prev => prev.slice(1));
 
   const snoozeAlarm = () => {
     if (!triggeredAlarm) return;
-    
-    // Calculate snooze time
-    const now = new Date();
-    now.setMinutes(now.getMinutes() + triggeredAlarm.snoozeDuration);
-    const snoozeHours = now.getHours().toString().padStart(2, '0');
-    const snoozeMinutes = now.getMinutes().toString().padStart(2, '0');
-    const snoozeTime = `${snoozeHours}:${snoozeMinutes}`;
-
-    // Add a temporary one-off alarm (snooze is always one-time)
-    addAlarm(snoozeTime, `Snooze: ${triggeredAlarm.label}`, triggeredAlarm.sound, [], triggeredAlarm.snoozeDuration);
-    setTriggeredAlarm(null);
+    setAlarms(prev => [...prev, snoozed(triggeredAlarm, new Date())]);
+    dismissAlarm();
   };
 
   const playAlarmSound = (type: AlarmSoundType) => {
@@ -138,14 +92,19 @@ export const useAlarms = (currentTime: TimeState) => {
       // Ringing bell modulation
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(600, now);
-      
+
+      // Tremolo: a slow square wave switches the volume on and off, like the hammer of a bell
+      const tremolo = ctx.createGain();
+      tremolo.gain.value = 0.5;
       const lfo = ctx.createOscillator();
       lfo.type = 'square';
       lfo.frequency.value = 15;
-      const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.5;
-      lfo.connect(lfoGain.gain);
-      
+      const depth = ctx.createGain();
+      depth.gain.value = 0.5;
+      lfo.connect(depth).connect(tremolo.gain);
+      osc.disconnect();
+      osc.connect(tremolo).connect(gain);
+
       gain.gain.setValueAtTime(0.2, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
       

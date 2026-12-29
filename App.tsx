@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTime } from './hooks/useTime';
 import { useAlarms } from './hooks/useAlarms';
+import { useStored } from './hooks/useStored';
+import { formatTime } from './logic';
 import { THEMES } from './constants';
 import { QuoteData, ClockSettings, ThemeCategory } from './types';
 import { AppleClock, MicrosoftClock, JapanClock, IndiaClock, ChinaClock, FlipClock, NixieClock, SwissClock, WordClock, BinaryClock, WashiClock, JaliClock, GalaxyClock, NasaClock } from './components/ClockThemes';
@@ -10,9 +12,9 @@ import { getCulturalQuote } from './services/geminiService';
 
 const App: React.FC = () => {
   const time = useTime();
-  const [currentThemeId, setCurrentThemeId] = useState<string>('swiss');
+  const [currentThemeId, setCurrentThemeId] = useStored<string>('chrono_theme', 'swiss');
   const [isWidgetMode, setIsWidgetMode] = useState<boolean>(false);
-  const [quote, setQuote] = useState<QuoteData | null>(null);
+  const [aiQuote, setAiQuote] = useState<QuoteData | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'themes' | 'alarms'>('themes');
   const [showWidgetControls, setShowWidgetControls] = useState(false);
@@ -25,11 +27,13 @@ const App: React.FC = () => {
 
   const currentTheme = THEMES.find(t => t.id === currentThemeId) || THEMES[0];
   
+  const isFreestanding = currentTheme.type === 'table' || currentTheme.freestanding;
+
   // Background Transition State
   const [activeBg, setActiveBg] = useState(currentTheme.backgroundImage);
   const [nextBg, setNextBg] = useState<string | null>(null);
 
-  const [settings, setSettings] = useState<ClockSettings>({
+  const [settings, setSettings] = useStored<ClockSettings>('chrono_settings', {
     is24Hour: false,
     showSeconds: true,
     showDate: true,
@@ -66,18 +70,24 @@ const App: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showShuffleMenu]);
 
+  // The description of the theme stands in until a quote arrives, and stays when there is no Gemini key
   useEffect(() => {
-    // Quote fetching
-    const fetchQuote = async () => {
-      if (currentTheme.type === 'cultural' || currentTheme.id === 'apple' || currentTheme.id === 'microsoft') {
-        const data = await getCulturalQuote(currentThemeId);
-        setQuote(data);
-      } else {
-        setQuote({ text: currentTheme.description, author: "ChronoVerse" });
-      }
-    };
-    fetchQuote();
-    
+    setAiQuote(null);
+    if (currentTheme.type !== 'cultural' && currentTheme.id !== 'apple' && currentTheme.id !== 'microsoft') return;
+    let current = true;
+    getCulturalQuote(currentThemeId).then(data => current && setAiQuote(data));
+    return () => { current = false; };
+  }, [currentThemeId]);
+  const quote = aiQuote ?? { text: currentTheme.description, author: 'ChronoVerse' };
+
+  // Show the time in the browser tab
+  useEffect(() => {
+    document.title = triggeredAlarm
+      ? `Alarm: ${triggeredAlarm.label}`
+      : `${formatTime(time.hours, time.minutes, settings.is24Hour)} · ChronoVerse`;
+  }, [time.hours, time.minutes, settings.is24Hour, triggeredAlarm]);
+
+  useEffect(() => {
     // Handle Background Transition
     if (currentTheme.backgroundImage !== activeBg && currentTheme.backgroundImage !== nextBg) {
        setNextBg(currentTheme.backgroundImage);
@@ -116,7 +126,8 @@ const App: React.FC = () => {
         if (isWidgetMode) setIsWidgetMode(false);
         setShowShuffleMenu(false);
       }
-      if (!isWidgetMode && !isSettingsOpen) {
+      const isTyping = e.target instanceof HTMLInputElement;
+      if (!isWidgetMode && !isSettingsOpen && !isTyping) {
         if (e.key === '1') setActiveTab('themes');
         if (e.key === '2') setActiveTab('alarms');
       }
@@ -126,6 +137,19 @@ const App: React.FC = () => {
   }, [isWidgetMode, isSettingsOpen]);
 
   const toggleWidgetMode = () => setIsWidgetMode(!isWidgetMode);
+
+  // The control bar of Widget Mode shows up on every movement and hides after 3 seconds
+  const hideControlsRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wakeControls = () => {
+    if (!isWidgetMode) return;
+    setShowWidgetControls(true);
+    clearTimeout(hideControlsRef.current);
+    hideControlsRef.current = setTimeout(() => setShowWidgetControls(false), 3000);
+  };
+  useEffect(() => {
+    wakeControls();
+    return () => clearTimeout(hideControlsRef.current);
+  }, [isWidgetMode]);
   const toggleThemeMode = () => setSettings(s => ({...s, themeMode: s.themeMode === 'light' ? 'dark' : 'light'}));
 
   const setShuffle = (seconds: number | null) => {
@@ -197,9 +221,10 @@ const App: React.FC = () => {
   const activeItemClass = 'bg-blue-600/90 border-blue-500/50 shadow-[0_0_20px_rgba(37,99,235,0.3)] text-white';
 
   return (
-    <div className={`min-h-screen w-full flex items-center justify-center bg-cover bg-center overflow-hidden relative transition-all duration-300 font-sans ${isWidgetMode ? 'p-0' : 'p-6 lg:p-10'}`}
-         onMouseEnter={() => isWidgetMode && setShowWidgetControls(true)}
-         onMouseLeave={() => isWidgetMode && setShowWidgetControls(false)}
+    <div className={`min-h-screen w-full flex items-center justify-center bg-cover bg-center overflow-clip relative transition-all duration-300 font-sans ${isWidgetMode ? 'p-0' : 'p-6 lg:p-10'}`}
+         onPointerMove={wakeControls}
+         onPointerDown={wakeControls}
+         onKeyDown={wakeControls}
     >
       
       {/* Smooth Background System */}
@@ -227,14 +252,14 @@ const App: React.FC = () => {
 
       {/* Alarm Notification Overlay */}
       {triggeredAlarm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-xl animate-in fade-in zoom-in duration-300">
+        <div role="alertdialog" aria-modal="true" aria-label={`Alarm: ${triggeredAlarm.label}`} className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-xl animate-in fade-in zoom-in duration-300">
            <div className={`p-8 rounded-[2rem] flex flex-col items-center text-center max-w-sm w-full mx-4 border ${glassSidebarClass} ${isDark ? 'text-white' : 'text-slate-900'}`}>
               <div className="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-6 animate-pulse border border-red-500/30">
                 <svg className="w-10 h-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                 </svg>
               </div>
-              <h2 className="text-5xl font-light mb-2">{time.hours}:{String(time.minutes).padStart(2,'0')}</h2>
+              <h2 className="text-5xl font-light mb-2">{formatTime(time.hours, time.minutes, settings.is24Hour)}</h2>
               <p className="text-xl opacity-70 mb-8 font-medium">{triggeredAlarm.label || "Time is up"}</p>
               
               <div className="flex gap-4 w-full">
@@ -245,6 +270,8 @@ const App: React.FC = () => {
                   Snooze
                 </button>
                 <button 
+                  key={triggeredAlarm.id}
+                  autoFocus
                   onClick={dismissAlarm}
                   className="flex-1 py-4 bg-red-500 hover:bg-red-600 text-white font-bold rounded-2xl transition-all shadow-lg shadow-red-500/40"
                 >
@@ -259,11 +286,11 @@ const App: React.FC = () => {
       {isWidgetMode && (
         <div 
           className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center transition-all duration-500 ease-out
-            ${showWidgetControls || showShuffleMenu ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8 pointer-events-none'}
+            ${showWidgetControls || showShuffleMenu ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8 pointer-events-none focus-within:opacity-100 focus-within:translate-y-0 focus-within:pointer-events-auto'}
           `}
         >
           {/* Main Bar */}
-          <div className={`flex items-center gap-2 px-4 py-3 rounded-full ${glassControlBarClass}`}>
+          <div className={`flex items-center sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 rounded-full ${glassControlBarClass}`}>
             
             <ControlBtn 
               onClick={() => navigateTheme('prev')} 
@@ -272,7 +299,7 @@ const App: React.FC = () => {
               isDark={isDark}
             />
             
-            <div className={`w-px h-5 mx-1 ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
+            <div className={`w-px h-5 mx-1 max-sm:hidden ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
             
             <div className="relative" ref={shuffleMenuRef}>
               <ControlBtn 
@@ -343,11 +370,11 @@ const App: React.FC = () => {
               )}
             </div>
             
-            <div className={`w-px h-5 mx-1 ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
+            <div className={`w-px h-5 mx-1 max-sm:hidden ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
 
             <ControlBtn onClick={() => navigateTheme('next')} icon={<path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />} label="Next" isDark={isDark} />
 
-            <div className={`w-px h-5 mx-1 ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
+            <div className={`w-px h-5 mx-1 max-sm:hidden ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
 
             <ControlBtn 
               onClick={toggleThemeMode} 
@@ -359,7 +386,7 @@ const App: React.FC = () => {
               isDark={isDark}
             />
 
-            <div className={`w-px h-5 mx-1 ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
+            <div className={`w-px h-5 mx-1 max-sm:hidden ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
 
             <ControlBtn 
               onClick={() => setIsSettingsOpen(true)} 
@@ -370,10 +397,10 @@ const App: React.FC = () => {
               isDark={isDark}
             />
 
-            <div className={`w-px h-5 mx-1 ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
+            <div className={`w-px h-5 mx-1 max-sm:hidden ${isDark ? 'bg-white/20' : 'bg-black/10'}`}></div>
             
             <button 
-              onClick={toggleWidgetMode} 
+              onClick={toggleWidgetMode}
               className="ml-1 px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-[10px] font-bold uppercase rounded-full transition-all shadow-lg hover:shadow-red-500/40 active:scale-95"
             >
               Exit
@@ -393,7 +420,7 @@ const App: React.FC = () => {
              ${glassSidebarClass} ${isDark ? 'text-white' : 'text-slate-800'}
           `}>
             {/* Header */}
-            <div className="p-6 pb-4 border-b border-white/5 flex items-center justify-between relative overflow-hidden">
+            <div className="p-4 lg:p-6 lg:pb-4 border-b border-white/5 flex items-center justify-between relative overflow-hidden">
                <div className={`absolute inset-0 bg-gradient-to-r from-blue-500/10 to-purple-500/10 opacity-50`}></div>
               <div className="relative z-10">
                 <h1 className="text-xl font-bold tracking-tight drop-shadow-sm font-display">ChronoVerse</h1>
@@ -406,6 +433,7 @@ const App: React.FC = () => {
                 onClick={() => setIsSettingsOpen(true)}
                 className={`p-2.5 rounded-full transition-all relative z-10 ${glassButtonClass} shadow-lg`}
                 title="Settings"
+                aria-label="Settings"
               >
                 <svg className="w-5 h-5 opacity-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -415,7 +443,7 @@ const App: React.FC = () => {
             </div>
 
             {/* Navigation Tabs - Segmented Glass */}
-            <div className={`flex p-1.5 mx-6 mt-6 rounded-2xl ${isDark ? 'bg-black/20 border border-white/5' : 'bg-white/20 border border-white/40'}`}>
+            <div className={`flex p-1.5 mx-4 mt-3 lg:mx-6 lg:mt-6 rounded-2xl ${isDark ? 'bg-black/20 border border-white/5' : 'bg-white/20 border border-white/40'}`}>
               <button 
                 onClick={() => setActiveTab('themes')}
                 className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all duration-300 ${activeTab === 'themes' ? (isDark ? 'bg-white/10 text-white shadow-lg border border-white/10' : 'bg-white/80 text-slate-800 shadow-lg') : 'opacity-60 hover:opacity-100'}`}
@@ -438,18 +466,19 @@ const App: React.FC = () => {
                   {(Object.keys(themesByCategory) as ThemeCategory[]).map(category => (
                     <div key={category}>
                       <h3 className="text-[10px] font-bold opacity-50 uppercase mb-3 ml-1 tracking-widest">{category}</h3>
-                      <div className="grid grid-cols-1 gap-3">
+                      <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 lg:gap-3">
                         {themesByCategory[category].map(theme => (
                           <button
                             key={theme.id}
                             onClick={() => setCurrentThemeId(theme.id)}
-                            className={`w-full text-left p-3 rounded-2xl transition-all duration-300 flex items-center space-x-3 border group backdrop-blur-md
+                            aria-pressed={currentThemeId === theme.id}
+                            className={`w-full text-left p-2 lg:p-3 rounded-2xl transition-all duration-300 flex items-center lg:space-x-3 border group backdrop-blur-md
                               ${currentThemeId === theme.id 
                                 ? activeItemClass 
                                 : `border-transparent hover:scale-[1.02] hover:shadow-lg ${glassItemClass}`}
                             `}
                           >
-                             <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold transition-colors ${currentThemeId === theme.id ? 'bg-white/20' : 'bg-black/5 dark:bg-white/5'}`}>
+                             <div className={`w-10 h-10 shrink-0 rounded-xl flex max-lg:hidden items-center justify-center text-xs font-bold transition-colors ${currentThemeId === theme.id ? 'bg-white/20' : 'bg-black/5 dark:bg-white/5'}`}>
                                {theme.name.substring(0,1)}
                              </div>
                              <div>
@@ -468,17 +497,18 @@ const App: React.FC = () => {
                 <div className="px-2">
                    <AlarmManager 
                      alarms={alarms} 
-                     onAdd={addAlarm} 
+                     onAdd={(t, label, sound, days) => addAlarm(t, label, sound, days, settings.defaultSnoozeMinutes)}
                      onRemove={removeAlarm} 
                      onToggle={toggleAlarm}
                      isDarkMode={isDark}
+                     is24Hour={settings.is24Hour}
                    />
                 </div>
               )}
             </div>
 
             {/* Footer Controls */}
-            <div className="p-5 border-t border-white/5 space-y-3 relative">
+            <div className="p-3 lg:p-5 border-t border-white/5 space-y-3 relative">
                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
                {quote && (
                   <div className={`hidden lg:block p-4 rounded-2xl text-xs border backdrop-blur-md relative z-10 ${isDark ? 'bg-black/20 border-white/5' : 'bg-white/40 border-white/30'}`}>
@@ -513,8 +543,8 @@ const App: React.FC = () => {
           {/* Main clock scaler and container */}
           <div 
              className={`transition-all duration-500
-               ${isWidgetMode ? 'w-full h-full flex items-center justify-center' : (currentTheme.type === 'table' ? 'w-full h-full flex items-center justify-center' : 'w-full max-w-5xl aspect-video rounded-[3rem] overflow-hidden flex items-center justify-center')}
-               ${!isWidgetMode && currentTheme.type !== 'table' ? currentStyles.containerClass : ''}
+               ${isWidgetMode ? 'w-full h-full flex items-center justify-center' : (isFreestanding ? 'w-full h-full flex items-center justify-center' : 'w-full max-w-5xl aspect-video rounded-[3rem] overflow-hidden flex items-center justify-center')}
+               ${!isWidgetMode && !isFreestanding ? currentStyles.containerClass : ''}
              `}
              style={{ 
                transform: `scale(${isWidgetMode && settings.enableWidgetOverrides ? settings.widgetScale : settings.scale})` 
@@ -531,6 +561,7 @@ const App: React.FC = () => {
 const ControlBtn = ({ onClick, icon, icon2, label, active, isDark }: { onClick: () => void, icon: React.ReactNode, icon2?: React.ReactNode, label: string, active?: boolean, isDark?: boolean }) => (
   <button 
     onClick={onClick}
+    aria-label={label}
     className={`p-3 rounded-full transition-all group relative hover:scale-110 active:scale-95 flex items-center justify-center
       ${active 
         ? 'bg-blue-600 shadow-lg shadow-blue-600/50 text-white' 

@@ -15,6 +15,7 @@ export interface Theme {
   fontFamily: string;
   backgroundImage: string; 
   description: string;
+  freestanding?: boolean; // the face is its own object, without a card behind it
   modes: {
     light: ThemeModeData;
     dark: ThemeModeData;
@@ -45,6 +46,7 @@ export interface Alarm {
   sound: AlarmSoundType;
   repeatDays: number[]; // 0 = Sunday, 1 = Monday, etc. Empty = One-time.
   snoozeDuration: number; // in minutes
+  isSnooze?: boolean; // created by the Snooze button, removed after ringing
 }
 
 export interface ClockSettings {
