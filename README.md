@@ -1,4 +1,4 @@
-# ChronoVerse Clock Widget
+# ChronoVerse
 
 23 clocks for the browser, built with React, TypeScript and Vite: watches, desk clocks, instruments, and dials from India, Japan and China.
 
