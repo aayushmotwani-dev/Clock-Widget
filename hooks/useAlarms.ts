@@ -135,6 +135,7 @@ export const useAlarms = (currentTime: TimeState) => {
     toggleAlarm,
     triggeredAlarm,
     dismissAlarm,
-    snoozeAlarm
+    snoozeAlarm,
+    playAlarmSound
   };
 };

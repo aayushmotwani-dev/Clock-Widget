@@ -39,3 +39,69 @@ export const handAngles = (now: Date, start: Date = dayStart) => {
   const seconds = Math.floor((now.getTime() - start.getTime() + zoneShift) / 1000);
   return { second: seconds * 6, minute: seconds / 10, hour: seconds / 120 };
 };
+
+const DAY = 86_400_000;
+const rad = Math.PI / 180;
+
+// Age of the moon as a fraction: 0 is new moon, 0.5 is full moon. Uses the average length of a lunar month,
+// so it can be off by about half a day.
+export const moonPhase = (now: Date): number => {
+  const age = (now.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / DAY / 29.530588853;
+  return age - Math.floor(age);
+};
+
+export const dayOfYear = (now: Date): number =>
+  Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 0)) / DAY);
+
+// The place on Earth where the sun is straight overhead, in degrees. Accurate to about half a degree.
+export const subsolarPoint = (now: Date) => {
+  const d = now.getTime() / DAY - 10957.5; // days since 1 January 2000, 12:00 UTC
+  const anomaly = (357.529 + 0.98560028 * d) * rad;
+  const mean = 280.459 + 0.98564736 * d;
+  const ecliptic = (mean + 1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * rad;
+  const tilt = 23.439 * rad;
+  const ascension = Math.atan2(Math.cos(tilt) * Math.sin(ecliptic), Math.cos(ecliptic)) / rad;
+  const sidereal = 280.46062 + 360.98564737 * d;
+  const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+  return { lat: Math.asin(Math.sin(tilt) * Math.sin(ecliptic)) / rad, lon: wrap(ascension - sidereal) };
+};
+
+export const isDaylight = (lat: number, lon: number, sun: { lat: number; lon: number }): boolean =>
+  Math.sin(lat * rad) * Math.sin(sun.lat * rad) + Math.cos(lat * rad) * Math.cos(sun.lat * rad) * Math.cos((lon - sun.lon) * rad) > 0;
+
+// Old Indian units: a day has 60 ghati of 24 minutes, a ghati has 60 pal of 24 seconds.
+// The day began at sunrise. The app does not know where you are, so it counts from 6:00.
+export const ghati = (now: Date) => {
+  const pal = Math.floor((((now.getHours() + 18) % 24) * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 24);
+  return { ghati: Math.floor(pal / 60), pal: pal % 60, total: pal / 60 };
+};
+
+// The twelve double hours of old China. The first one is around midnight, from 23:00 to 1:00.
+export const doubleHour = (now: Date): number => Math.floor(((now.getHours() + 1) % 24) / 2);
+
+const WORDS = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+  'fourteen', 'quarter', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const minuteWords = (m: number) => (m < 20 ? WORDS[m] : m === 20 ? 'twenty' : `twenty-${WORDS[m - 20]}`);
+
+// The time as a sentence in three parts: 'It is', 'half past three', 'in the afternoon.'
+export const timeInWords = (hours: number, minutes: number): [string, string, string] => {
+  const next = minutes > 30 ? 1 : 0;
+  const h = (hours + next) % 24;
+  const part = h < 5 || h >= 21 ? 'at night.' : h < 12 ? 'in the morning.' : h < 17 ? 'in the afternoon.' : 'in the evening.';
+  if (minutes === 0) return h === 0 ? ['It is', 'midnight', 'exactly.'] : h === 12 ? ['It is', 'noon', 'exactly.'] : ['It is', `${WORDS[h % 12]} o’clock`, part];
+  const hour = h === 0 ? 'midnight.' : h === 12 ? 'noon.' : WORDS[h % 12];
+  const m = next ? 60 - minutes : minutes;
+  const amount = m === 30 ? 'half' : m === 15 ? 'a quarter' : m % 5 === 0 ? minuteWords(m) : `${minuteWords(m)} minute${m === 1 ? '' : 's'}`;
+  return ['It is', `${amount} ${next ? 'to' : 'past'} ${hour}`, h === 0 || h === 12 ? '' : part];
+};
+
+const KANJI = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+// 42 becomes 四十二
+export const kanjiNumber = (n: number): string =>
+  n < 10 ? KANJI[n] : `${n < 20 ? '' : KANJI[Math.floor(n / 10)]}十${n % 10 ? KANJI[n % 10] : ''}`;
+
+export const devanagari = (text: string | number): string => String(text).replace(/\d/g, d => String.fromCharCode(0x966 + +d));
+
+// 83.4 seconds becomes "01:23.4"
+export const stopwatchText = (ms: number): string =>
+  `${pad(Math.floor(ms / MINUTE))}:${pad(Math.floor(ms / 1000) % 60)}.${Math.floor(ms / 100) % 10}`;

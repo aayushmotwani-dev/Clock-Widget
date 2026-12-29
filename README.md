@@ -1,22 +1,55 @@
 # ChronoVerse Clock Widget
 
-A multi-themed clock built with React, TypeScript and Vite. Pick from 14 clock faces inspired by well-known design languages (Apple, Microsoft, NASA) and by Japanese, Indian and Chinese aesthetics. An optional Gemini call adds a short cultural quote for the selected theme.
+23 clocks for the browser, built with React, TypeScript and Vite: watches, desk clocks, instruments, and dials from India, Japan and China.
 
-| Retro Flip | Jaipur, light mode |
-| --- | --- |
-| ![Flip clock with hours, minutes and seconds](docs/flip.jpg) | ![Jaipur face in front of the Taj Mahal](docs/jaipur.jpg) |
+Open it here: https://aayushmotwani-dev.github.io/Clock-Widget/
 
-| Word Clock | Nixie Tube |
+![Archive Reader, a worn instrument with a lens and an amber screen](docs/archive-reader.jpg)
+
+| Chronograph | Field Unit, light mode |
 | --- | --- |
-| ![Word clock that spells out the time](docs/word.jpg) | ![Glowing nixie tubes](docs/nixie.jpg) |
+| ![Steel chronograph with three registers](docs/chronograph.jpg) | ![Pocket instrument with knobs and keys](docs/field-unit.jpg) |
+
+| Samay | Jaipur, light mode |
+| --- | --- |
+| ![Watch with Devanagari numerals on a green dial](docs/samay.jpg) | ![Pink sandstone window with the evening sky behind it](docs/jaipur.jpg) |
+
+| Mission HUD | Nixie Tube |
+| --- | --- |
+| ![Local time above a world map of day and night](docs/mission.jpg) | ![Six glowing nixie tubes on a wooden base](docs/nixie.jpg) |
+
+| Retro Flip, light mode | Word Clock, light mode |
+| --- | --- |
+| ![Flip clock with a card falling](docs/flip.jpg) | ![The time written as a sentence](docs/word.jpg) |
+
+## The clocks
+
+- Table Top: Swiss Analog, Retro Flip, Nixie Tube
+- Watches: Diver, Chronograph, Nebula Elite
+- Instruments: Field Unit, Tape Reel, Archive Reader
+- Modern Digital: Cupertino, Redmond, Mission HUD, Dot Matrix
+- India: Samay, Yantra, Jaipur, Royal Jali, Station Board
+- Cultural: Washi & Lacquer, Kyoto, Beijing
+- Experimental: Word Clock, Binary Matrix
+
+Some of them do more than show the time:
+
+- The pushers of the Chronograph and the orange button of the Tape Reel run a stopwatch.
+- The four square keys of the Field Unit switch 24-hour time, seconds, date and light.
+- Nebula Elite shows the current phase of the moon.
+- Mission HUD shows where on Earth it is day right now.
+- Yantra counts in ghati, the old Indian unit of 24 minutes, starting at 6 in the morning.
+- Beijing marks the current one of the twelve double hours.
 
 ## Features
 
-- **14 themes**: Swiss Analog, Retro Flip, Nixie Tube, Nebula Elite, Cupertino, Redmond, Mission HUD, Washi & Lacquer, Kyoto, Jaipur, Royal Jali, Beijing, Word Clock, Binary Matrix
-- **Settings**: 12/24-hour format, seconds, date, accent color and scale. The browser remembers them, together with the chosen face
-- **Alarms**: one-time or on chosen weekdays, with three sounds (Web Audio API) and a snooze time. They only ring while the page is open, and some browsers stay silent until you have clicked on the page once
-- **Widget Mode**: only the clock, as large as the window allows. The control bar hides after 3 seconds
-- **AI cultural quotes**: the cultural themes can fetch a short quote through the Gemini API (`services/geminiService.ts`)
+- Every clock has a light and a dark version.
+- 12/24-hour format, seconds, date, accent color and size can be changed. The browser remembers the settings and the chosen clock.
+- Alarms ring once or on chosen weekdays, with three sounds and snooze. They only ring while the page is open, and some browsers stay silent until you have clicked on the page once.
+- Widget Mode shows only the clock, as large as the window allows, and can shuffle through all clocks.
+- Works on phones, upright and sideways.
+
+Keyboard: arrow keys change the clock, `f` switches full screen, `Escape` closes a panel or leaves Widget Mode.
 
 ## Run locally
 
@@ -24,20 +57,16 @@ Requires Node.js 20.19 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local   # then add your own Gemini key (optional)
 npm run dev
 ```
 
-The app runs at http://localhost:3000. Without a key, the clocks and alarms work and each theme shows its description instead of a quote.
+The app runs at http://localhost:3000.
 
-> **Do not deploy publicly with a real key.** Vite inlines `GEMINI_API_KEY` into the browser bundle, so anyone could read it. For a public deployment, move the Gemini call behind a small server function.
+### Quotes with Gemini (optional)
 
-## Build
+Cupertino, Redmond, Jaipur, Royal Jali and the three cultural clocks can show a short quote from the Gemini API (`services/geminiService.ts`). Copy `.env.example` to `.env.local` and add your own key. Without a key they show their description, as on the public page.
 
-```bash
-npm run build
-npm run preview
-```
+Do not publish a build that contains a key. Vite writes `GEMINI_API_KEY` into the browser files, so anyone could read it. A public version with quotes would need a small server in between.
 
 ## Tests
 
@@ -46,8 +75,19 @@ npm test
 npm run typecheck
 ```
 
-The tests cover the logic in `logic.ts`: when an alarm is due, snoozing past midnight, 12/24-hour text and the angles of the hands. They need Node.js 22.18 or newer, which runs TypeScript directly.
+The tests cover `logic.ts`: when an alarm is due, snoozing past midnight, the angles of the hands, the moon phase, day and night on Earth, ghati, double hours and the time in words. They need Node.js 22.18 or newer, which runs TypeScript directly.
+
+Every push to `main` runs the tests, builds the app and publishes it (`.github/workflows/pages.yml`).
+
+## Limits
+
+- The moon phase uses the average length of a lunar month, so it can be off by some hours.
+- Traditional ghati start at sunrise. Yantra always starts at 6:00, because the page does not ask for your location.
 
 ## Sources
 
-Background photos come from [Unsplash](https://unsplash.com), textures from [Transparent Textures](https://www.transparenttextures.com) and fonts from Google Fonts. They load from the web, so the faces look plainer offline.
+- The watches, cases and dials were modelled and rendered in Blender for this project. The hands, digits and maps are drawn live on top.
+- The coastlines come from [Natural Earth](https://www.naturalearthdata.com) (public domain).
+- The fonts are Geist, Geist Mono, Newsreader, Bebas Neue, Rozha One and Noto Serif, all under the SIL Open Font License. They are served with the page, so it loads nothing from other sites.
+
+The clocks are inspired by well-known design styles. They are not copies, and the project is not connected to any of the brands.

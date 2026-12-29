@@ -1,0 +1,10 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource/bebas-neue/400.css';
+
+/* Cut down to the signs the clocks use, see public/fonts/OFL.txt */
+@font-face { font-family: 'Clock Nagari'; font-weight: 700; font-display: swap; src: url('/fonts/noto-serif-devanagari-700-clock.woff2') format('woff2'); }
+@font-face { font-family: 'Clock Kanji'; font-weight: 600; font-display: swap; src: url('/fonts/noto-serif-jp-600-clock.woff2') format('woff2'); }
+@font-face { font-family: 'Clock Hanzi'; font-weight: 600; font-display: swap; src: url('/fonts/noto-serif-sc-600-clock.woff2') format('woff2'); }

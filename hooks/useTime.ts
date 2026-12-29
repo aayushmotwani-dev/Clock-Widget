@@ -15,13 +15,5 @@ export const useTime = (): TimeState => {
     return () => clearTimeout(timer);
   }, []);
 
-  const hours = time.getHours();
-  return {
-    hours,
-    minutes: time.getMinutes(),
-    seconds: time.getSeconds(),
-    ampm: hours >= 12 ? 'PM' : 'AM',
-    date: time.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
-    rawDate: time
-  };
+  return { hours: time.getHours(), minutes: time.getMinutes(), rawDate: time };
 };
