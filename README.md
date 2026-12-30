@@ -102,6 +102,10 @@ Every push to `main` runs the tests, builds the app and publishes it (`.github/w
 
 The clocks are inspired by well-known design styles. They are not copies, and the project is not connected to any of the brands.
 
+## License
+
+[MIT](LICENSE). The fonts keep their own license.
+
 ---
 
 [Aayush Motwani](https://github.com/aayushmotwani-dev) · [Engineering portfolio](https://aayushmotwani.vercel.app/)
