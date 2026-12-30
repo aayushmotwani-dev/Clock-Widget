@@ -1,12 +1,10 @@
-# ChronoVerse
+# ChronoVerse — 23 interactive clocks in React and TypeScript
 
-23 clocks for the browser, built with React, TypeScript and Vite: watches, desk clocks, instruments, and dials from India, Japan and China.
+[Try the clocks](https://aayushmotwani-dev.github.io/Clock-Widget/)
 
-Open it here: https://aayushmotwani-dev.github.io/Clock-Widget/
+Turn a watch crown, rotate the bezel or flip the cards on a desk clock. I built 23 working clocks and instruments for the browser, including dials from India, Japan and China. The controls respond directly to the parts you touch.
 
 ![Turning the bezel and crown of a watch, a stopwatch, a switch and the cards of a flip clock](docs/moving.webp)
-
-The parts are not just drawn on. Crowns, bezels, knobs, keys and switches can be used.
 
 ![Archive Reader, a worn instrument with a lens and an amber screen](docs/archive-reader.jpg)
 
@@ -103,3 +101,7 @@ Every push to `main` runs the tests, builds the app and publishes it (`.github/w
 - The fonts are Geist, Geist Mono, Newsreader, Bebas Neue, Rozha One and Noto Serif, all under the SIL Open Font License. They are served with the page, so it loads nothing from other sites.
 
 The clocks are inspired by well-known design styles. They are not copies, and the project is not connected to any of the brands.
+
+---
+
+[Aayush Motwani](https://github.com/aayushmotwani-dev) · [Engineering portfolio](https://aayushmotwani.vercel.app/)
